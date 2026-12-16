@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--size",
         default="1080x1440",
-        help="目标像素尺寸（默认 1080x1440 小红书高清 3:4 原生 2x；可选 750x1000 或 1125x1500）",
+        help="目标像素尺寸（默认 1080x1440 小红书高清 3:4；可选 750x1000 或 1125x1500）",
     )
     ap.add_argument("--out-dir", default=DEFAULT_OUT_DIR, help="输出目录（默认 out，可由本机配置覆盖）")
     ap.add_argument("--prefix", default="", help="输出文件名前缀（英文下划线；默认自动生成带日期前缀）")
@@ -57,7 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--avatar",
         help="头像选择：本机预设名、none（隐藏）或本地图片路径",
     )
-    ap.add_argument("--keep-tmp", action="store_true", help="保留临时 HTML 目录便于排查")
+    ap.add_argument("--keep-tmp", action="store_true", help="保留临时 HTML、素材和 trace.json 便于排查")
     return ap
 
 

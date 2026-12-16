@@ -17,48 +17,11 @@
   sheet.height = 1440;
   const ctx = sheet.getContext && sheet.getContext('2d');
   if (!layout || !ctx || !sheet.toDataURL) return;
-  const font = style => (style.bold ? '700 ' : '500 ') + style.size + 'px ' + family;
-
-  function draw(index) {
-    const lines = pages[index], colors = theme.palette;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    theme.header(ctx,info,lines,index);
-    lines.forEach((line,i) => {
-      const style = styles[line.kind], x = theme.x;
-      const y = line.y + style.height / 2;
-      if (line.rule) {
-        ctx.fillStyle = '#EBE8DC';
-        ctx.fillRect(x,line.y-52,1080-2*x,2);
-      }
-      ctx.font = font(style);
-      ctx.fillStyle = colors.muted;
-      if (line.kind === 'item' && line.first) ctx.fillText('•', x+8, y);
-      if (line.kind === 'quote') {
-        const start = !i || line.first ? style.pad : 0;
-        const next = lines[i+1];
-        const end = !next || next.first ? style.pad : 0;
-        ctx.fillStyle = colors.quote;
-        ctx.fillRect(x,line.y-start,1080-2*x,style.height+start+end);
-        ctx.fillStyle = colors.bar;
-        ctx.fillRect(x,line.y-start,6,style.height+start+end);
-      }
-      const title = line.kind === 'title';
-      ctx.fillStyle = title && colors.title ? colors.title :
-        line.kind === 'quote' && theme === themes.yuanfou ? colors.muted : colors.ink;
-      if (title && theme.glow) {
-        ctx.shadowColor = '#9894ff';
-        ctx.shadowBlur = 20;
-      }
-      ctx.fillText(line.text,x+style.indent,y,1080-2*x-style.indent-(style.right || 0));
-      ctx.shadowBlur = 0;
-    });
-    theme.footer(ctx,info,lines,index,styles);
-  }
+  const engine = window.CardEngine;
 
   const exports = [];
   async function exportPage(index) {
-    draw(index);
+    engine.draw(ctx, index, { theme, pages, styles, info });
     if (sheet.toBlob && window.URL && URL.createObjectURL) {
       const blob = await new Promise(resolve => sheet.toBlob(resolve, 'image/png'));
       if (blob) return { blob, url: URL.createObjectURL(blob) };
@@ -269,12 +232,7 @@
       // Keep measurement and later exports identical even if fonts arrive late.
       family = loaded ? theme.family : theme.fallback;
       info = Object.assign({}, author, { family });
-      let lastStyle;
-      const fitted = layout.fit(parsed.blocks, (text, style) => {
-        if (style !== lastStyle) ctx.font = font(style);
-        lastStyle = style;
-        return ctx.measureText(text).width;
-      }, theme, info);
+      const fitted = engine.fit(ctx, parsed.blocks, theme, info, 'auto', layout);
       pages = fitted.pages;
       styles = fitted.styles;
       if (!pages.length) return;

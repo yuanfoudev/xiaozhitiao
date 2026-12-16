@@ -4,9 +4,16 @@
   const { styles, bottom } = themes.yuanfou;
   function parse(source) {
     const blocks = [];
-    let title = '', previousBody = false, divider = false;
+    let title = '', previousBody = false, divider = false, previousQuote = false;
     for (const raw of source.split(/\r\n?|\n/)) {
       const line = raw.trim();
+      // XZT-TYPE-001 Consecutive quoted lines share a frame but keep their line breaks.
+      const quoted = line.startsWith('> ');
+      if (quoted && previousQuote) {
+        blocks[blocks.length - 1].text += '\n' + line.slice(2).trim();
+        continue;
+      }
+      previousQuote = quoted;
       if (!line) {
         previousBody = false;
         continue;
@@ -36,16 +43,30 @@
     return { title, blocks };
   }
 
-  function wrap(text, limit, measure) {
+  function wrap(text, limit, measure, offset = 0, preserveSpace = false, rich = false) {
+    if (text.includes('\n')) {
+      const rows = [];
+      for (const part of text.split('\n')) {
+        rows.push(...wrap(part, limit, measure, offset, preserveSpace, rich));
+        offset += part.length + 1;
+      }
+      return rows;
+    }
     // 句末符号跟随前一个字或单词。仅在整词放不下时再按码点拆分。
     const tokens = text.match(/[a-zA-Z0-9_]+(?:['’-][a-zA-Z0-9_]+)*|\s+|./gu) || [];
     const closing = /^[，。、；：！？」』）】”’…,.!?;:)]$/;
     const units = [];
     for (const token of tokens) {
-      if (closing.test(token) && units.length) {
-        if (/^\s+$/.test(units[units.length - 1])) units.pop();
+      if (!preserveSpace && closing.test(token) && units.length) {
+        // Styled offsets refer to the original string. Bind the space and
+        // punctuation to the prior unit instead of deleting an interior space.
+        let suffix = token;
+        if (/^\s+$/.test(units[units.length - 1])) {
+          const space = units.pop();
+          if (rich) suffix = space + token;
+        }
         if (units.length) {
-          units[units.length - 1] += token;
+          units[units.length - 1] += suffix;
           continue;
         }
       }
@@ -54,26 +75,28 @@
     const lines = [];
     let line = '';
     function flush() {
-      if (line.trim()) lines.push(line.trim());
+      const output = preserveSpace ? line : line.trim();
+      if (output) lines.push(output);
+      offset += line.length;
       line = '';
     }
     for (const unit of units) {
-      if (measure(line + unit) <= limit) {
+      if (measure(line + unit, offset) <= limit) {
         line += unit;
         continue;
       }
       flush();
-      if (!unit.trim()) continue;
-      if (measure(unit) <= limit) {
+      if (!preserveSpace && !unit.trim()) { offset += unit.length; continue; }
+      if (measure(unit, offset) <= limit) {
         line = unit;
         continue;
       }
       const chars = Array.from(unit);
       let end = chars.length - 1;
-      while (end > 0 && closing.test(chars[end])) end--;
+      while (!preserveSpace && end > 0 && closing.test(chars[end])) end--;
       for (let i = 0; i <= end; i++) {
         const part = i === end ? chars.slice(end).join('') : chars[i];
-        if (measure(line + part) > limit) flush();
+        if (measure(line + part, offset) > limit) flush();
         line += part;
       }
     }
@@ -86,9 +109,11 @@
     // XZT-SIGNATURE-001 无昵称使用未署名底边。
     const bottom = info.name ? theme.bottom : theme.unsignedBottom || theme.bottom;
     const pages = [];
+    const styleFor = block => block.style || styles[block.kind];
     const rows = blocks.map(block => {
-      const style = styles[block.kind];
-      return wrap(block.text, 1080 - 2*x - style.indent - (style.right || 0), s => measure(s, style));
+      if (block.lines) return block.lines;
+      const style = styleFor(block);
+      return wrap(block.text, 1080 - 2*x - style.indent - (style.right || 0), (s, start) => measure(s, style, block, start), 0, false, !!block.spans);
     });
     let page = [], y = theme.start ? theme.start(info, blocks[0] && blocks[0].kind === 'title') : top;
     function advance() {
@@ -97,26 +122,35 @@
       y = top;
     }
     blocks.forEach((block, index) => {
-      const style = styles[block.kind], pad = style.pad || 0;
+      const style = styleFor(block), pad = style.pad || 0;
       let lines = rows[index];
       const next = blocks[index+1], prev = blocks[index-1];
-      const rule = block.rule && theme === themes.yuanfou;
+      const rule = block.rule && theme.paperNote;
       let gap = block.continuation ? 0 : style.gap;
       if (prev && prev.kind === 'title') gap = theme === themes.easy ? 88 : 40;
       if (rule) gap += 50;
       let keep = style.height + 2*pad;
-      if (block.kind === 'heading' && next) {
-        const after = styles[next.kind];
+      if ((block.kind === 'heading' || block.kind === 'subheading') && next) {
+        const after = styleFor(next);
         keep = lines.length*style.height + after.gap + Math.min(3,rows[index+1].length)*after.height + 2*(after.pad || 0);
       }
-      if (page.length && y + gap + Math.min(keep,bottom-top) > bottom) advance();
+      const endNote = next && next.kind === 'endnote';
+      const reserve = endNote ? styleFor(next).gap + styleFor(next).height : 0;
+      if (endNote && keep + reserve > bottom - top) throw Error('落款与末行高度溢出');
+      if (page.length && y + gap + Math.min(keep + reserve,bottom-top) > bottom) advance();
       if (page.length) y += gap;
-      let start = 0, consumed = 0;
-      const naturalBreak = theme === themes.yuanfou && block.kind === 'body';
+      let start = 0, consumed = 0, cursor = 0;
+      const naturalBreak = theme.paperNote && block.kind === 'body' && !block.spans;
       while (start < lines.length) {
         y += pad;
         const capacity = Math.floor((bottom-y-pad)/style.height);
+        if (capacity < 1) throw Error('版心溢出，无法完整排入一行');
         let end = Math.min(start+capacity,lines.length), reflow = false;
+        // Leave room for the last row and its note on the same page.
+        if (reserve && end === lines.length && y + (end-start)*style.height + pad + reserve > bottom) {
+          if (end === start+1) throw Error('落款溢出');
+          end--;
+        }
         // 元否长段落跨页时优先在末尾 48 字内断句，保留原文空格。
         if (naturalBreak && end < lines.length && capacity >= 3) {
           const head = lines.slice(start,end).join('');
@@ -132,7 +166,12 @@
           }
         }
         for (let i=start; i<end; i++) {
-          page.push({ text:lines[i], y, kind:block.kind, first:i === 0, rule:rule && !i && !!page.length });
+          const row = { text:lines[i], y, kind:block.kind, first:i === 0, rule:rule && !i && !!page.length };
+          if (block.style) row.style = style;
+          if (block.marker) row.marker = block.marker;
+          if (block.paint) row.paint = block.paint;
+          if (block.decorate) cursor = block.decorate(row, cursor);
+          page.push(row);
           y += style.height;
         }
         if (naturalBreak && end < lines.length) {
@@ -177,21 +216,25 @@
       count: Math.min(count, 18)
     };
   }
-  function fit(blocks, measure, theme = themes.yuanfou, info = {}) {
+  function scaledStyles(theme, scale) {
+    const styles = {};
+    for (const kind of Object.keys(theme.styles)) {
+      const base = theme.styles[kind];
+      styles[kind] = Object.assign({}, base, { size: base.size * scale, height: base.height * scale });
+    }
+    return styles;
+  }
+  function fit(blocks, measure, theme = themes.yuanfou, info = {}, size = 'auto') {
     const pages = paginate(blocks, measure, theme, info);
     const original = { pages, styles: theme.styles, scale: 1 };
-    if (pages.length !== 1) return original;
+    if (pages.length !== 1 || size === 'fixed') return original;
     const top = theme.start ? theme.start(info, blocks[0].kind === 'title') : theme.top;
     // XZT-SIGNATURE-001 无昵称使用未署名底边。
     const bottom = info.name ? theme.bottom : theme.unsignedBottom || theme.bottom;
     const available = bottom - top;
     for (let percent = 140; percent > 100; percent -= 2) {
       const scale = percent / 100;
-      const styles = {};
-      for (const kind of Object.keys(theme.styles)) {
-        const base = theme.styles[kind];
-        styles[kind] = Object.assign({}, base, { size: base.size * scale, height: base.height * scale });
-      }
+      const styles = scaledStyles(theme, scale);
       const candidate = paginate(blocks, measure, theme, info, styles);
       if (candidate.length !== 1) continue;
       const lines = candidate[0], last = lines[lines.length - 1];

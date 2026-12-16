@@ -114,3 +114,11 @@ test('五种风格按可排区居中短文、放大中篇，多页保持原排�
     assert.deepEqual(long.pages,paginate(parse(text).blocks,measure,theme,info));
   }
 });
+
+test('相邻引用行共用一个框并保留换行，空行或分隔线另起一框', () => {
+  const { blocks } = parse('> 甲\n> 乙\n\n> 丙\n---\n> 丁');
+  assert.deepEqual(blocks.map(b => b.text), ['甲\n乙', '丙', '丁']);
+  const lines = paginate(blocks, length)[0];
+  assert.deepEqual(lines.map(l => l.text), ['甲','乙','丙','丁']);
+  assert.deepEqual(lines.map(l => l.first), [true,false,true,true]);
+});

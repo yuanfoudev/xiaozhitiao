@@ -1,7 +1,7 @@
-// Run after check.sh. Only a fresh, isolated local Chrome profile receives the fixture.
+// Run after check.sh. Only a fresh, isolated local EgoLite profile receives the fixture.
 import { createServer } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
@@ -10,29 +10,28 @@ import { once } from 'node:events';
 import { setTimeout as wait } from 'node:timers/promises';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
+// XZT-EGO-001 Use an isolated EgoLite profile, never the system browser profile.
+const egoPath = process.env.EGO_LITE_PATH || '/Applications/ego lite.app/Contents/MacOS/ego lite';
+if (!existsSync(egoPath)) throw Error('未找到 EgoLite，请检查 EGO_LITE_PATH');
 const server = createServer((req,res) => {
   const path = req.url.slice(1).split('?')[0];
   if (!/^(dev|src|src\/assets\/fonts|fixtures\/refs)\/[a-zA-Z0-9_.-]+$/.test(path)) return res.writeHead(404).end();
   const types = {woff2:'font/woff2',js:'text/javascript',css:'text/css',html:'text/html; charset=utf-8',png:'image/png',jpg:'image/jpeg'};
   try {
-    let bytes = readFileSync(path);
-    if (path === 'src/app.js') {
-      bytes = bytes.toString().replace('function draw(index) {',
-        'function draw(index) { window.drawCount = (window.drawCount || 0) + 1;');
-    }
+    const bytes = readFileSync(path);
     res.writeHead(200,{'Content-Type':types[path.split('.').pop()]}).end(bytes);
   } catch { res.writeHead(404).end(); }
 });
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
 const profile = mkdtempSync(join(tmpdir(), 'card-review-'));
-const chrome = spawn(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+const browser = spawn(egoPath, [
   '--headless=new', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
   '--disable-background-networking', '--disable-sync', '--remote-debugging-pipe', 'about:blank'
 ], { stdio: ['ignore','ignore','ignore','pipe','pipe'] });
 const pending = new Map();
 let seq = 0, sessionId, buffer = '';
-chrome.stdio[4].setEncoding('utf8').on('data', chunk => {
+browser.stdio[4].setEncoding('utf8').on('data', chunk => {
   const parts = (buffer + chunk).split('\0');
   buffer = parts.pop();
   for (const part of parts) {
@@ -52,7 +51,7 @@ function command(method, params = {}) {
       if (msg.error) fail(Error(msg.error.message));
       else done(msg.result);
     });
-    chrome.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
   });
 }
 async function evaluate(expression) {
@@ -79,7 +78,7 @@ try {
   const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
   sessionId = (await command('Target.attachToTarget', { targetId, flatten: true })).sessionId;
   const unpacked = join(profile, 'unpacked');
-  execFileSync('unzip', ['-q', 'xhs-card-minitool.zip', '-d', unpacked]);
+  execFileSync('unzip', ['-q', 'xiaozhitiao.zip', '-d', unpacked]);
   const entry = join(unpacked, 'index.html');
   await size(360, 800);
   await command('Emulation.setScriptExecutionDisabled', { value: true });
@@ -147,6 +146,11 @@ try {
   writeFileSync(dir+'icon_crane.png',Buffer.from(icon.split(',')[1],'base64'));
   await fill(body);
   await evaluate(`window.drawFonts=[];
+    const originalDraw = CardEngine.draw;
+    CardEngine.draw = (...args) => {
+      window.drawCount = (window.drawCount || 0) + 1;
+      return originalDraw(...args);
+    };
     const paint=CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText=function(...args){
       if(this.canvas.width===1080) drawFonts.push([args[0],this.font]);
@@ -260,6 +264,26 @@ try {
     await click('back');
     assert.equal(await evaluate('liveURLs.size'),0);
     await evaluate('Object.keys(mock.files).forEach(k=>delete mock.files[k])');
+  }
+  // XZT-ENGINE-001 Compare actual mobile exports against desktop with the same
+  // paper and no signature. Keep the regular phone-only check Python-free.
+  if (process.argv.includes('--desktop')) {
+    const out = join(profile, 'desktop');
+    const count = Number(execFileSync('python3', ['-c', `
+from pathlib import Path
+import sys
+from cli.yuanfou_note import renderer
+renderer.theme.framed = True
+opts = renderer.RenderOptions(author='', avatar='none', out_dir=Path(sys.argv[1]), prefix='sample')
+print(renderer.render_markdown_file(Path('fixtures/sample_long.md'), opts)['page_count'])
+`, out], {encoding:'utf8'}));
+    assert.equal(count, summaries.yuanfou.imageCount);
+    for (let page=1; page<=count; page++) {
+      const phone = readFileSync(dir+'yuanfou_page_'+page+'.png');
+      const desktop = readFileSync(join(out, 'sample_'+String(page).padStart(2,'0')+'.png'));
+      assert.ok(phone.equals(desktop), '不同端的便签出图不一致，第 '+page+' 页');
+    }
+    console.log('Desktop parity PASS', count);
   }
   writeFileSync(dir+'themes.png',Buffer.from((await evaluate('overview.toDataURL()')).split(',')[1],'base64'));
   await evaluate('document.querySelector("[data-theme=yuanfou]").click()');
@@ -461,9 +485,9 @@ try {
   console.log((await command('Browser.getVersion')).product, summaries, 'static, touch, overflow, author-switch 7-state, xzt-1-0-2-r2 follow/plain/paper/legacy PASS');
 } finally {
   server.close();
-  if (chrome.exitCode === null) {
-    const closed = once(chrome, 'close');
-    chrome.kill();
+  if (browser.exitCode === null) {
+    const closed = once(browser, 'close');
+    browser.kill();
     await closed;
   }
   rmSync(profile, { recursive:true, force:true, maxRetries:3 });

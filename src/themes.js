@@ -61,16 +61,17 @@
   }
   const themes = {
     yuanfou: {
-      label:'便签', family, fallback, x:88, top:88, bottom:1352,
+      label:'便签', credit, paperNote:true, family, fallback, x:88, top:88, bottom:1352,
       palette:{ paper:'#FFFCF7', ink:'#1F1A17', muted:'#66605B', quote:'#F7F3EA', bar:'#D8CEBE' },
       styles:styles([64,88],[50,72],[44,74],[40,68],38,26),
       // XZT-SIGNATURE-001 有昵称才保留页头。
       start(info, title) { return info.name ? 182 + (title ? 34 : 40) : this.top; },
       header(c, info, lines, index) {
-        box(c,this.palette.paper,0,0,1080,1440);
+        const height = this.pageHeight || 1440;
+        box(c,this.palette.paper,0,0,1080,height);
         c.strokeStyle = '#EBE8DC';
         c.lineWidth = 2;
-        for (const d of [25,33]) c.strokeRect(d,d,1080-2*d,1440-2*d);
+        for (const d of [25,33]) c.strokeRect(d,d,1080-2*d,height-2*d);
         if (!index) credit(c,info,88,135,40,this.palette.ink);
       },
       footer() {}

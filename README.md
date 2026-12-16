@@ -27,7 +27,7 @@
   <a href="docs/walk_03.png"><img width="32%" src="docs/walk_03.png" alt="散步随笔末页"></a>
 </p>
 
-需要 Python 3.10+、Google Chrome 和 macOS 自带的 `sips`。无需安装 Python 第三方包。
+需要 macOS、Python 3.10+ 和 EgoLite。无需安装 Python 第三方包。
 
 ```sh
 git clone https://github.com/yuanfoudev/xiaozhitiao.git
@@ -35,7 +35,7 @@ cd xiaozhitiao
 python3 cli/render.py fixtures/sample_long.md --out-dir out --prefix walk
 ```
 
-从 `out/walk_01.png` 开始查看。默认每张 1080 × 1440，浏览器先测量实际行高再分页。只想导出一张长图，可以这样做。
+从 `out/walk_01.png` 开始查看。默认每张 1080 × 1440，按画布上的实际文字宽度断行、分页。只想导出一张长图，可以这样做。
 
 ```sh
 python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --prefix letter
@@ -55,15 +55,17 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## 开发与验证
 
-手机端的[五套主题](src/themes.js)、[分页逻辑](src/layout.js)和[画布渲染](src/app.js)使用 JavaScript。桌面端的[排版引擎](cli/yuanfou_note/)使用 Python 调用 Chrome。两端共用示例文章，字体和版心不同，分页位置也会不同。
+小红书小工具和桌面命令行共用[断行和分页](src/layout.js)、[Canvas 测量与绘制](src/engine.js)、[模板](src/themes.js)和 [Noto Serif SC 字体](src/assets/fonts/)。手机端的[编辑、预览与发布](src/app.js)留在小工具里。PC 端由 Python 读取文稿和本地素材，通过 EgoLite 调用同一个引擎，最后校验并写出 PNG。
+
+对比两端时，请使用同一份文字、署名、头像、画布尺寸和便签配置。公开 CLI 默认青墨配色。副标题、落款、插图和富文本等[桌面扩展](cli/desktop.js)会改变可用版面，相关代码不随手机 ZIP 分发。
 
 ```sh
 (cd cli && python3 -m unittest discover -s tests)
 bash scripts/check.sh
-node scripts/review.mjs
+node scripts/review.mjs --desktop  # 五主题回归并比对同款便签的两端 PNG，省略 --desktop 可仅测手机端
 ```
 
-小工具测试与打包需要 Node.js 22.4+、Bash 和 zip。构建会重建 `dist/` 并覆盖 `xhs-card-minitool.zip`，包内仅含手机端运行文件。浏览器回归另需 Chrome 与 unzip，非默认安装位置可设置 `CHROME_PATH`。截图输出至 `_review/`。
+小工具测试与打包需要 Node.js 22.4+、Bash 和 zip。构建会重建 `dist/` 并覆盖 `xiaozhitiao.zip`，包内仅含手机端运行文件。浏览器回归另需 EgoLite 与 unzip，非默认安装位置可设置 `EGO_LITE_PATH`。截图输出至 `_review/`。
 
 ## 许可
 

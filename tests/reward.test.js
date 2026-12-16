@@ -129,6 +129,7 @@ function createHarness(options = {}) {
   const window = {
     CardThemes,
     CardLayout: layout,
+    CardEngine: require('../src/engine'),
     xhs,
     addEventListener() {},
     scrollTo() {}
