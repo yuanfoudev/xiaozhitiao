@@ -8,3 +8,9 @@ _review/
 
 .codex/
 .env*
+
+.private/
+__pycache__/
+*.pyc
+/cli/out/
+/out/
