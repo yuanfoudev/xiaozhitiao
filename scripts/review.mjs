@@ -1,0 +1,470 @@
+// Run after check.sh. Only a fresh, isolated local Chrome profile receives the fixture.
+import { createServer } from 'node:http';
+import { spawn, execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { setTimeout as wait } from 'node:timers/promises';
+
+process.chdir(fileURLToPath(new URL('..', import.meta.url)));
+const server = createServer((req,res) => {
+  const path = req.url.slice(1).split('?')[0];
+  if (!/^(dev|src|src\/assets\/fonts|fixtures\/refs)\/[a-zA-Z0-9_.-]+$/.test(path)) return res.writeHead(404).end();
+  const types = {woff2:'font/woff2',js:'text/javascript',css:'text/css',html:'text/html; charset=utf-8',png:'image/png',jpg:'image/jpeg'};
+  try {
+    let bytes = readFileSync(path);
+    if (path === 'src/app.js') {
+      bytes = bytes.toString().replace('function draw(index) {',
+        'function draw(index) { window.drawCount = (window.drawCount || 0) + 1;');
+    }
+    res.writeHead(200,{'Content-Type':types[path.split('.').pop()]}).end(bytes);
+  } catch { res.writeHead(404).end(); }
+});
+server.listen(0,'127.0.0.1');
+await once(server,'listening');
+const profile = mkdtempSync(join(tmpdir(), 'card-review-'));
+const chrome = spawn(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+  '--headless=new', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
+  '--disable-background-networking', '--disable-sync', '--remote-debugging-pipe', 'about:blank'
+], { stdio: ['ignore','ignore','ignore','pipe','pipe'] });
+const pending = new Map();
+let seq = 0, sessionId, buffer = '';
+chrome.stdio[4].setEncoding('utf8').on('data', chunk => {
+  const parts = (buffer + chunk).split('\0');
+  buffer = parts.pop();
+  for (const part of parts) {
+    const msg = JSON.parse(part);
+    if (pending.has(msg.id)) {
+      pending.get(msg.id)(msg);
+      pending.delete(msg.id);
+    }
+  }
+});
+function command(method, params = {}) {
+  return new Promise((done, fail) => {
+    const id = ++seq;
+    const timer = setTimeout(() => fail(Error(method + ' timeout')), 15000);
+    pending.set(id, msg => {
+      clearTimeout(timer);
+      if (msg.error) fail(Error(msg.error.message));
+      else done(msg.result);
+    });
+    chrome.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+  });
+}
+async function evaluate(expression) {
+  const r = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw Error(r.exceptionDetails.exception.description);
+  return r.result.value;
+}
+async function until(expression) {
+  for (let i = 0; i < 210; i++) {
+    if (await evaluate(expression)) return;
+    await wait(40);
+  }
+  throw Error(expression + ' timeout: ' + await evaluate('document.body.innerText'));
+}
+async function open(file) {
+  const url = file.startsWith('dev/') ? 'http://127.0.0.1:'+server.address().port+'/'+file : pathToFileURL(resolve(file)).href;
+  await command('Page.navigate', { url });
+  await until('location.href === ' + JSON.stringify(url) + ' && document.readyState === "complete"');
+}
+const size = (width, height) => command('Emulation.setDeviceMetricsOverride', { width, height, mobile: true, deviceScaleFactor: 1 });
+const click = id => evaluate('document.getElementById("' + id + '").click()');
+const fill = text => evaluate('document.querySelector("textarea").value = ' + JSON.stringify(text) + ';document.querySelector("textarea").dispatchEvent(new Event("input"))');
+try {
+  const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
+  sessionId = (await command('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const unpacked = join(profile, 'unpacked');
+  execFileSync('unzip', ['-q', 'xhs-card-minitool.zip', '-d', unpacked]);
+  const entry = join(unpacked, 'index.html');
+  await size(360, 800);
+  await command('Emulation.setScriptExecutionDisabled', { value: true });
+  await command('Page.navigate', { url: pathToFileURL(entry).href });
+  await wait(400);
+  const tree = await command('DOM.getDocument');
+  const { outerHTML } = await command('DOM.getOuterHTML', { nodeId: tree.root.nodeId });
+  assert.match(outerHTML, /小纸条/);
+  assert.match(outerHTML, /id="generate" disabled/);
+  const { nodeId } = await command('DOM.querySelector', { nodeId: tree.root.nodeId, selector: 'h1' });
+  assert.ok((await command('DOM.getBoxModel', { nodeId })).model.height > 0);
+  await command('Emulation.setScriptExecutionDisabled', { value: false });
+  await command("Page.navigate", { url: "about:blank" });
+  await until("location.href === 'about:blank'");
+  await open(entry);
+  await until('!document.querySelector("#generate").disabled');
+  await fill('正文');
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  assert.ok(await evaluate('document.fonts.check("700 44px NoteSerif") && document.fonts.check("500 44px NoteSerif")'));
+  for (const id of ['save', 'post']) {
+    await click(id);
+    await until('!save.disabled');
+    assert.equal(await evaluate('document.querySelector("#status").textContent'), '请在小红书 App 内使用');
+  }
+  assert.ok(await evaluate('dots.children.length===1 && dots.firstChild.className==="current" && count.textContent==="第 1 页，共 1 页"'));
+  await size(390,844);
+  await open('dev/index.dev.html');
+  const raw = readFileSync('fixtures/sample_long.md','utf8');
+  const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
+  const dir = '_review/v1.5/';
+  mkdirSync(dir,{recursive:true});
+  async function shot(file) {
+    await wait(120);
+    const snapshot = await command('Page.captureScreenshot',{format:'png'});
+    writeFileSync(dir+file+'.png',Buffer.from(snapshot.data,'base64'));
+  }
+  await command('Emulation.setTouchEmulationEnabled',{enabled:true});
+  async function swipe(from,to) {
+    for (let i=0;i<=10;i++) {
+      const type = i ? 'touchMove' : 'touchStart';
+      await command('Input.dispatchTouchEvent',{type,touchPoints:[{x:from+(to-from)*i/10,y:380+i*3}]});
+      await wait(20);
+    }
+    await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await wait(700);
+    console.log(await evaluate('({left:document.getElementById("viewport").scrollLeft,width:document.getElementById("viewport").scrollWidth,page:count.textContent})'));
+  }
+  const summaries = {};
+  await evaluate('localStorage.clear()');
+  await open('dev/index.dev.html');
+  await fill('给未来的自己写一张纸条。\n\n记下今天路过的小巷，\n窗边的光，还有刚读完的那本书。\n下次翻到这一页，会想起什么？');
+  await evaluate('document.fonts.ready.then(()=>true)');
+  await shot('input');
+  const icon = await evaluate(`(async()=>{
+    const svg = document.querySelector('.mark').cloneNode(true);
+    svg.setAttribute('width',400); svg.setAttribute('height',300);
+    const img = new Image();
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    await img.decode();
+    const c=document.createElement('canvas'); c.width=c.height=512;
+    const ctx=c.getContext('2d'); ctx.fillStyle='#f6f3ed'; ctx.fillRect(0,0,512,512);
+    ctx.drawImage(img,56,106); return c.toDataURL();
+  })()`);
+  writeFileSync(dir+'icon_crane.png',Buffer.from(icon.split(',')[1],'base64'));
+  await fill(body);
+  await evaluate(`window.drawFonts=[];
+    const paint=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(...args){
+      if(this.canvas.width===1080) drawFonts.push([args[0],this.font]);
+      return paint.apply(this,args);
+    }`);
+  await evaluate(`window.liveURLs = new Set();
+    const create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = blob => {const url = create(blob); liveURLs.add(url); return url;};
+    URL.revokeObjectURL = url => {liveURLs.delete(url); revoke(url);};
+    new MutationObserver(() => {
+      if (generate.hasAttribute('aria-busy')) window.startTime=performance.now();
+      else window.loadingMs=performance.now()-startTime;
+    }).observe(generate,{attributes:true,attributeFilter:['aria-busy']});`);
+  await evaluate(`window.overview=document.createElement('canvas');
+    overview.width=1800; overview.height=480;
+    window.times={};
+    for (const btn of [save,post]) new MutationObserver(()=>{
+      if(btn.hasAttribute('aria-busy')) times[btn.id]=performance.now();
+      else times[btn.id]=performance.now()-times[btn.id];
+    }).observe(btn,{attributes:true,attributeFilter:['aria-busy']});`);
+  for (const id of ['yuanfou','memo','easy','tempA','blacksun']) {
+    await evaluate('window.drawCount=0;drawFonts.length=0;mock.saves.length=mock.notes.length=0;document.querySelector("[data-theme='+id+']").click()');
+    assert.ok(await evaluate('drawCount===0 && track.children.length===0 && !generate.disabled && document.querySelector("[data-theme='+id+']").getAttribute("aria-pressed")==="true"'));
+    await click('generate');
+    if (id === 'yuanfou') await shot('loading');
+    await until('!result.hidden && !save.disabled');
+    const draws = await evaluate('drawCount');
+    const texts = await evaluate('drawFonts');
+    assert.ok(texts.length && texts.every(([t,f])=>t==='〈 备忘录'||f.includes('NoteSerif')));
+    assert.ok(texts.every(([t])=>t==='〈 备忘录'||t==='•'||body.includes(t)),id+' unexpected text');
+    await evaluate('overview.getContext("2d").drawImage(track.firstChild,'+Object.keys(summaries).length*360+',0,360,480)');
+    assert.equal(draws, await evaluate('track.children.length'));
+    if (id === 'yuanfou') {
+      await shot('preview_1');
+      const metrics = await evaluate(`({loadingMs, draws:drawCount, urls:liveURLs.size,
+        left:track.firstChild.getBoundingClientRect().left, width:track.firstChild.clientWidth})`);
+      assert.ok(metrics.loadingMs >= 400 && metrics.urls === draws);
+      assert.equal(metrics.left,10);
+      assert.equal(metrics.width,370);
+      const evidence = await evaluate(`(async()=>{
+        const samples = [];
+        for(const [weight,variant,size] of [[500,'Medium',44],[700,'Bold',64]]) {
+          const alias = new FontFace('Control'+weight,'url(../src/assets/fonts/NotoSerifSC-'+variant+'.subset.woff2)',{weight:String(weight)});
+          document.fonts.add(await alias.load());
+          const actual = drawFonts.find(([text,font])=>font.includes(size+'px') && font.includes('NoteSerif'))[1];
+          const c=document.createElement('canvas');c.width=480;c.height=100;
+          const ctx=c.getContext('2d');
+          function pixels(font) {
+            ctx.clearRect(0,0,480,100);ctx.font=font;ctx.fillText('数据口径问数',0,75);
+            return c.toDataURL();
+          }
+          const raster = pixels(actual);
+          samples.push({actual, matchesFile:raster===pixels(weight+' '+size+'px Control'+weight),
+            differsFromFallback:raster!==pixels(actual.replace(/"?NoteSerif"?,[ ]*/,''))});
+        }
+        return samples;
+      })()`);
+      assert.ok(evidence.every(x=>x.matchesFile && x.differsFromFallback));
+      console.log(evidence);
+      await swipe(100,300);
+
+      assert.ok(await evaluate('dots.children.length===track.children.length && dots.children[0].className==="current" && count.textContent==="第 1 页，共 "+track.children.length+" 页"'));
+      await swipe(310,80);
+      assert.ok(await evaluate('dots.children.length===track.children.length && dots.children[1].className==="current" && count.textContent==="第 2 页，共 "+track.children.length+" 页"'));
+      await shot('preview_2');
+      assert.ok(await evaluate('document.getElementById("viewport").scrollHeight===document.getElementById("viewport").clientHeight && document.getElementById("viewport").scrollLeft===390'));
+      metrics.swipeDraws = await evaluate('drawCount') - draws;
+      assert.equal(metrics.swipeDraws,0);
+      assert.equal(await evaluate('track.children[1].getBoundingClientRect().left'),10);
+      writeFileSync(dir+'swipe.json',JSON.stringify(metrics,null,2));
+      console.log(metrics);
+      await swipe(80,310);
+      await evaluate('document.getElementById("viewport").scrollLeft=9999');
+      await until('dots.lastChild.className==="current"');
+      assert.equal(await evaluate('track.lastChild.getBoundingClientRect().left'),10);
+      await size(390,480);
+      await until('track.lastChild.getBoundingClientRect().height<=document.getElementById("viewport").clientHeight');
+      assert.ok(await evaluate('document.getElementById("viewport").scrollHeight===document.getElementById("viewport").clientHeight'));
+      await size(390,844);
+      await evaluate('document.getElementById("viewport").scrollLeft=0');
+      await until('dots.firstChild.className==="current"');
+    }
+    await evaluate('document.querySelector("#save").click();document.querySelector("#save").click()');
+    assert.ok(await evaluate('save.disabled && post.disabled && back.disabled && save.textContent==="保存中" && getComputedStyle(save,"::before").animationName==="spin"'));
+    if (id==='yuanfou') await shot('save_loading');
+    await until('!post.disabled');
+    assert.ok(await evaluate('times.save>=400 && save.textContent==="保存到相册" && !back.disabled'));
+    const count = await evaluate('mock.saves.length');
+    if (id==='yuanfou') {
+      assert.ok(await evaluate('!rewardSheet.inert && /^✓ 已保存 \\d+ 张$/.test(rewardTitle.textContent)'));
+      await click('rewardLater');
+    } else assert.equal(await evaluate('document.querySelector("#status").textContent'),'已保存 '+count+' 张');
+    assert.equal(await evaluate('document.querySelector("#count").textContent'),'第 1 页，共 '+count+' 页');
+    await click('post');
+    assert.ok(await evaluate('save.disabled && post.disabled && back.disabled && post.textContent==="打开中" && getComputedStyle(post,"::before").animationName==="spin"'));
+    await until('mock.notes.length === 1 && !post.disabled');
+    assert.ok(await evaluate('times.post>=400 && post.textContent==="去发笔记" && !back.disabled'));
+    const note = await evaluate('mock.notes[0]');
+    assert.equal(note.pageType,'photo_publish');
+    assert.equal(note.title,'周六去河边散步');
+    assert.equal(note.mediaInfo.image_resources.length,count);
+    assert.equal(await evaluate('drawCount'), draws);
+    summaries[id] = { imageCount:count,title:note.title };
+    for (let i=0;i<count;i++) {
+      const data = await evaluate('mock.files[mock.saves['+i+'].filePath]');
+      assert.ok(await evaluate('mock.files[mock.notes[0].mediaInfo.image_resources['+i+'].url]===mock.files[mock.saves['+i+'].filePath]'));
+      const png = Buffer.from(data.split(',')[1],'base64');
+      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1080,1440]);
+      if (!i || id==='yuanfou') writeFileSync(dir+id+'_page_'+(i+1)+'.png',png);
+    }
+    await click('back');
+    assert.equal(await evaluate('liveURLs.size'),0);
+    await evaluate('Object.keys(mock.files).forEach(k=>delete mock.files[k])');
+  }
+  writeFileSync(dir+'themes.png',Buffer.from((await evaluate('overview.toDataURL()')).split(',')[1],'base64'));
+  await evaluate('document.querySelector("[data-theme=yuanfou]").click()');
+  for (const [name,text] of [
+    ['short','愿你今天也能遇见好天气。'],
+    ['medium','清晨出门时，巷口的早餐铺刚开门，蒸笼里的白雾慢慢散开。路边的桂花开了，风一吹，香气就跟着我走了一路。\n\n经过河边的时候，看见一只白鹭停在桥下。它安静地等着，直到水面上浮起一圈涟漪。\n\n我把这几分钟记了下来。下次再走这条路，也许能发现别的风景。']
+  ]) {
+    await fill(text);
+    await evaluate('drawFonts.length=0');
+    await click('generate');
+    await until('!result.hidden && !save.disabled');
+    assert.ok(await evaluate('track.children.length===1 && document.getElementById("viewport").scrollLeft===0'));
+    const font = await evaluate('drawFonts.find(([t])=>t!=="河边小记")[1]');
+    const size = Number(font.match(/([0-9.]+)px/)[1]);
+    console.log(name,size);
+    assert.ok(name==='short' ? size===61.6 : size>44 && size<=61.6);
+    await click('save');
+    await until('!save.disabled');
+    const data = await evaluate('mock.files[mock.saves[mock.saves.length-1].filePath]');
+    writeFileSync(dir+name+'.png',Buffer.from(data.split(',')[1],'base64'));
+    await click('back');
+  }
+  await evaluate('document.fonts.load=async()=>{throw Error("font unavailable")}');
+  for (const id of Object.keys(summaries)) {
+    await fill('# 标题\n## 小标题\n正文\n- 列表\n> 引用');
+    await evaluate('drawFonts.length=0;document.querySelector("[data-theme='+id+']").click()');
+    await click('generate');
+    await until('!result.hidden && !save.disabled');
+    const fonts = new Map(await evaluate('drawFonts'));
+    for (const t of ['标题','小标题','正文','列表','引用']) {
+      const font = fonts.get(t);
+      assert.ok(font.includes('Songti SC') && !font.includes('NoteSerif'));
+      assert.match(font, t.endsWith('标题') ? /^(bold|700) / : /^500 /);
+    }
+    await click('back');
+  }
+  await open('dev/index.dev.html');
+  await evaluate('HTMLCanvasElement.prototype.toBlob=undefined');
+  await fill(body);
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  await click('save');
+  await until('!document.querySelector("#save").disabled');
+  await click('rewardLater');
+  await evaluate('xhs.miniTool.saveImageToPhotosAlbum=async()=>{throw Error()}');
+  await click('save');
+  await until('document.querySelector("#status").textContent==="保存失败"');
+  await click('back');
+  await size(320,640);
+  await fill(body.repeat(8));
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  assert.equal(await evaluate('document.documentElement.scrollWidth'),320);
+  await click('post');
+  await until('mock.notes.length === 1');
+  assert.equal(await evaluate('mock.notes[0].mediaInfo.image_resources.length'),18);
+  await open('dev/index.dev.html');
+  await fill(body);
+  await evaluate('document.fonts.load=()=>new Promise(()=>{});window.started=performance.now()');
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  const fontElapsed = await evaluate('performance.now()-started');
+  assert.ok(fontElapsed >= 3000 && fontElapsed < 4000);
+  console.log('document.fonts.load',fontElapsed,'ms');
+  await open('dev/index.dev.html');
+  await fill(body);
+  await evaluate('xhs.miniTool.setStorage=()=>new Promise(()=>{});authorToggle.click();nickname.value="挂起测试";window.started=performance.now()');
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  const storageElapsed = await evaluate('performance.now()-started');
+  assert.ok(storageElapsed < 2000);
+  console.log('setStorage hung',storageElapsed,'ms');
+
+  // 作者开关七态验收截图 -> _review/xzt-signature-1-0-1-r2/
+  const sigDir = '_review/xzt-signature-1-0-1-r2/';
+  mkdirSync(sigDir,{recursive:true});
+  async function shotSig(file) {
+    await wait(120);
+    const snapshot = await command('Page.captureScreenshot',{format:'png'});
+    writeFileSync(sigDir+file+'.png',Buffer.from(snapshot.data,'base64'));
+  }
+  async function saveFirstPage(file) {
+    await evaluate('mock.saves.length=0');
+    await click('save');
+    await until('mock.saves.length > 0 && !save.disabled');
+    if (await evaluate('!rewardSheet.inert')) await click('rewardLater');
+    const data = await evaluate('mock.files[mock.saves[0].filePath]');
+    writeFileSync(sigDir+file+'.png',Buffer.from(data.split(',')[1],'base64'));
+  }
+  await size(390,844);
+  await open('dev/index.dev.html');
+  await evaluate('localStorage.clear()');
+  await open('dev/index.dev.html');
+  await until('!generate.disabled');
+  await evaluate('document.fonts.ready.then(()=>true)');
+  await fill(body);
+  assert.ok(await evaluate('!authorToggle.checked && authorFields.hidden && nickname.value==="" && portrait.hidden'));
+  await shotSig('01-first-visit-off');
+
+  await click('authorToggle');
+  await until('authorToggle.checked && !authorFields.hidden && localStorage.getItem("signature") === JSON.stringify({enabled:true,name:"",avatar:""})');
+  await evaluate('nickname.value="河边小记";nickname.dispatchEvent(new Event("input"))');
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  await until('localStorage.getItem("signature") === JSON.stringify({enabled:true,name:"河边小记",avatar:""})');
+  await saveFirstPage('03-card-name-only');
+  await click('back');
+
+  const sigDoc = await command('DOM.getDocument');
+  const photoNode = await command('DOM.querySelector', { nodeId: sigDoc.root.nodeId, selector: '#photo' });
+  await command('DOM.setFileInputFiles', { nodeId: photoNode.nodeId, files: [resolve('fixtures/refs/mock_avatar.jpg')] });
+  await until('!portrait.hidden && portrait.src.startsWith("data:image/jpeg;base64,")');
+  const avatarLen = await evaluate('portrait.src.length');
+  assert.ok(avatarLen <= 20*1024, 'avatar data URL should be <= 20KB, got ' + avatarLen);
+  await shotSig('02-on-filled');
+
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  await until('(()=>{const s=JSON.parse(localStorage.getItem("signature")||"{}");return s.enabled===true && s.name==="河边小记" && s.avatar.startsWith("data:image/jpeg;base64,");})()');
+  await saveFirstPage('04-card-name-and-avatar');
+
+  await open('dev/index.dev.html');
+  await until('authorToggle.checked && !authorFields.hidden && nickname.value==="河边小记" && !portrait.hidden && portrait.src.startsWith("data:image/jpeg;base64,")');
+  await evaluate('document.fonts.ready.then(()=>true)');
+  await fill(body);
+  await shotSig('05-restored-on');
+
+  await click('authorToggle');
+  await until('!authorToggle.checked && authorFields.hidden && nickname.value==="河边小记" && !portrait.hidden');
+  await until('(()=>{const s=JSON.parse(localStorage.getItem("signature")||"{}");return s.enabled===false && s.name==="河边小记" && s.avatar.startsWith("data:image/jpeg;base64,");})()');
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  await saveFirstPage('06-card-switch-off');
+  await click('back');
+
+  await click('authorToggle');
+  await until('authorToggle.checked && !authorFields.hidden && nickname.value==="河边小记" && !portrait.hidden && portrait.src.startsWith("data:image/jpeg;base64,")');
+  await until('(()=>{const s=JSON.parse(localStorage.getItem("signature")||"{}");return s.enabled===true && s.name==="河边小记" && s.avatar.startsWith("data:image/jpeg;base64,");})()');
+  await shotSig('07-reopened-preserved');
+
+  const rewardDir = '_review/xzt-1-0-2-r2/';
+  mkdirSync(rewardDir,{recursive:true});
+  async function shotReward(file) {
+    await wait(300);
+    const snapshot = await command('Page.captureScreenshot',{format:'png'});
+    writeFileSync(rewardDir+file+'.png',Buffer.from(snapshot.data,'base64'));
+  }
+  await evaluate('localStorage.clear()');
+  for (const variant of ['plain','paper','legacy']) {
+    const legacy = variant === 'legacy';
+    await size(390,844);
+    await open('dev/index.dev.html?buildVersion='+(legacy ? 9532999 : 9533000));
+    await fill(body);
+    await click('generate');
+    await until('!result.hidden && !save.disabled');
+    assert.ok(await evaluate('rewardSheet.dataset.variant==="paper" && getComputedStyle(rewardSheet).visibility==="hidden"'));
+    for (const width of [320,390]) {
+      await size(width,844);
+      assert.ok(await evaluate(`(()=>{
+        const tip=document.querySelector("#result header .follow-tip"), r=tip.getBoundingClientRect();
+        return r.left>=back.getBoundingClientRect().right && Math.abs(r.left+r.right-innerWidth)<1 &&
+          r.height<=32 && r.width>0 && getComputedStyle(tip).fontSize==="13px" &&
+          tip.textContent==="♥ 点右上角 ··· 关注作者" && tip.tabIndex===-1;
+      })()`));
+    }
+    if (variant==='plain') {
+      await shotReward('01-follow');
+      await evaluate('rewardSheet.dataset.variant="plain"');
+    }
+    await click('save');
+    await until('mock.saves.length===track.children.length && !save.disabled');
+    assert.equal(await evaluate('mock.rewards.length'),0);
+    if (legacy) {
+      assert.ok(await evaluate('getComputedStyle(rewardSheet).visibility==="hidden" && document.getElementById("status").textContent==="已保存 "+mock.saves.length+" 张"'));
+      await shotReward('04-legacy');
+      continue;
+    }
+    await until('rewardSheet.getAttribute("aria-hidden")==="false" && document.activeElement===rewardSheet');
+    await shotReward(variant==='plain' ? '02-plain' : '03-paper');
+    assert.ok(await evaluate(`(()=>{
+      const card=document.querySelector(".reward-card"), rect=card.getBoundingClientRect();
+      return result.inert && rect.bottom===innerHeight && card.scrollHeight===card.clientHeight &&
+        rewardMark.querySelector("svg").clientWidth===44 &&
+        getComputedStyle(rewardTitle).fontFamily.includes("NoteSerif")===${variant==='paper'};
+    })()`));
+    if (variant==='plain') {
+      await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:140,y:180}]});
+      await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    } else {
+      await click('reward');
+      await until('mock.rewards.length===1 && !reward.disabled');
+      assert.equal(await evaluate('mock.rewards[0].argCount'),0);
+    }
+    await until('getComputedStyle(rewardSheet).visibility==="hidden" && !result.inert');
+    await click('save');
+    await until('!save.disabled');
+    assert.equal(await evaluate('getComputedStyle(rewardSheet).visibility'),'hidden');
+  }
+  console.log((await command('Browser.getVersion')).product, summaries, 'static, touch, overflow, author-switch 7-state, xzt-1-0-2-r2 follow/plain/paper/legacy PASS');
+} finally {
+  server.close();
+  if (chrome.exitCode === null) {
+    const closed = once(chrome, 'close');
+    chrome.kill();
+    await closed;
+  }
+  rmSync(profile, { recursive:true, force:true, maxRetries:3 });
+}
