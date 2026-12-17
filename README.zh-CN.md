@@ -46,6 +46,8 @@ python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --p
 
 ## Obsidian
 
+https://github.com/user-attachments/assets/262bce3a-3b74-4ac4-97c7-cca67fbac28e
+
 在 Obsidian 桌面版选中文字，右键选择「导出选中内容为图片」，然后到聊天窗口粘贴。点击纸鹤可预览整篇笔记，导出长图或分页图卡。
 
 [中文安装与使用说明](https://github.com/yuanfoudev/obsidian-xiaozhitiao/blob/main/README.zh-CN.md) · [下载插件](https://github.com/yuanfoudev/obsidian-xiaozhitiao/releases/latest)

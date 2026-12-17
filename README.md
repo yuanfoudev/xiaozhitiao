@@ -46,6 +46,8 @@ The CLI also supports inline images, author subtitles and closing signatures. Re
 
 ## Obsidian
 
+https://github.com/user-attachments/assets/262bce3a-3b74-4ac4-97c7-cca67fbac28e
+
 In Obsidian Desktop, select text, right-click **Copy selection as image**, then paste into a chat. Click the paper crane to preview a whole note and export a long image or a set of cards.
 
 [Installation and usage](https://github.com/yuanfoudev/obsidian-xiaozhitiao) · [Download the plugin](https://github.com/yuanfoudev/obsidian-xiaozhitiao/releases/latest)
