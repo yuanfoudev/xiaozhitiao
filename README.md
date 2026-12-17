@@ -1,33 +1,34 @@
-<p align="center"><img src="docs/crane.png" alt="折纸鹤" width="88"></p>
-<h2 align="center">小纸条 · Xiaozhitiao</h2>
-<p align="center">写下的话，折成小纸条。</p>
-<p align="center"><a href="#手机上做图">小红书小工具</a> · <a href="#电脑上做图">macOS 命令行</a> · <a href="https://happyfou.com/posts/xiaohongshu-minitool-from-0-to-1/">开发手记</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><img src="docs/crane.png" alt="Paper crane" width="88"></p>
+<h2 align="center">Xiaozhitiao · 小纸条</h2>
+<p align="center">English · <a href="./README.zh-CN.md">简体中文</a></p>
+<p align="center">Fold your words into little notes.</p>
+<p align="center"><a href="#mobile">Xiaohongshu</a> · <a href="#macos">macOS CLI</a> · <a href="#obsidian">Obsidian</a> · <a href="https://happyfou.com/posts/xiaohongshu-minitool-from-0-to-1/">Build story (Chinese)</a> · <a href="LICENSE">MIT</a></p>
 
-把文字排成一组 3:4 的 PNG 图卡。手机上粘贴文字、选风格，电脑上直接渲染 Markdown 文件。两端都在本地排版，无需自建服务。
+Turn text into 3:4 PNG cards on your phone or from the macOS command line. In Obsidian Desktop, copy a selection as an image or export a whole note. All three render locally without a backend.
 
-![同一篇随笔在便签、备忘录、深色、渐变、黑曜五种手机模板下的首页](docs/themes.png)
+![The same essay in five mobile styles](docs/themes.png)
 
-## 手机上做图
+## Mobile
 
-在小红书「小纸条」里粘贴文字，选一种风格，按需添加昵称和头像。生成后左右滑动检查分页，再保存到相册或打开笔记发布页。长文超过 18 张时，请先保存全部图片，当前版本的发布入口只会带入前 18 张。
+Open 小纸条 in Xiaohongshu, paste your text and pick a style. Add a nickname and avatar if you like. Swipe through the cards, then save them to Photos or open the post editor. For more than 18 cards, save the full set first. This version passes only the first 18 to the editor.
 
-| 粘贴文字，选便签 | 查看第一张 | 滑到第二张 |
+| Paste text and choose the note style | Review page one | Swipe to page two |
 |:---:|:---:|:---:|
-| ![输入示例](docs/article.png) | ![首图](docs/preview_1.png) | ![第二张图卡](docs/preview_2.png) |
+| ![Input](docs/article.png) | ![First card](docs/preview_1.png) | ![Second card](docs/preview_2.png) |
 
-上图用的是[《周六去河边散步》](fixtures/sample_long.md)。把原文里的 `# `、`## `、`> ` 和 `- ` 一起复制，标题、小标题、引用和列表就会各自排版。
+Try [A Saturday Walk by the River](fixtures/sample_long.md), the Chinese essay shown above. Keep the `# `, `## `, `> ` and `- ` markers for headings, subheadings, quotes and lists.
 
-## 电脑上做图
+## macOS
 
-同一篇随笔，在 macOS 上用命令行生成三张青墨风格的图卡。点击图片查看原尺寸。
+The CLI renders the same essay as three cards in the Qingmo style. Click a card to view it at full size.
 
 <p align="center">
-  <a href="docs/walk_01.png"><img width="32%" src="docs/walk_01.png" alt="桥边与旧书店"></a>
-  <a href="docs/walk_02.png"><img width="32%" src="docs/walk_02.png" alt="散步随笔第二页"></a>
-  <a href="docs/walk_03.png"><img width="32%" src="docs/walk_03.png" alt="散步随笔末页"></a>
+  <a href="docs/walk_01.png"><img width="32%" src="docs/walk_01.png" alt="Bridge and bookshop"></a>
+  <a href="docs/walk_02.png"><img width="32%" src="docs/walk_02.png" alt="Second page"></a>
+  <a href="docs/walk_03.png"><img width="32%" src="docs/walk_03.png" alt="Last page"></a>
 </p>
 
-需要 macOS、Python 3.10+ 和 EgoLite。无需安装 Python 第三方包。
+Requires macOS, Python 3.10+ and EgoLite. No third-party Python packages are needed.
 
 ```sh
 git clone https://github.com/yuanfoudev/xiaozhitiao.git
@@ -35,38 +36,50 @@ cd xiaozhitiao
 python3 cli/render.py fixtures/sample_long.md --out-dir out --prefix walk
 ```
 
-从 `out/walk_01.png` 开始查看。默认每张 1080 × 1440，按画布上的实际文字宽度断行、分页。只想导出一张长图，可以这样做。
+Start with `out/walk_01.png`. Cards default to 1080 × 1440 pixels. Line and page breaks use measured text widths. For a single long image, run the following command.
 
 ```sh
 python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --prefix letter
 ```
 
-命令行还支持正文插图、作者副标题和末页落款。只渲染可信的本地文稿，详见[桌面使用说明](cli/README.md)。
+The CLI also supports inline images, author subtitles and closing signatures. Render only trusted local documents. See the [desktop guide](cli/README.md).
 
-## 本地预览手机界面
+## Obsidian
 
-在仓库根目录启动静态服务器。
+In Obsidian Desktop, select text, right-click **Copy selection as image**, then paste into a chat. Click the paper crane to preview a whole note and export a long image or a set of cards.
+
+[Installation and usage](https://github.com/yuanfoudev/obsidian-xiaozhitiao) · [Download the plugin](https://github.com/yuanfoudev/obsidian-xiaozhitiao/releases/latest)
+
+## Preview the mobile interface locally
+
+Start a static server from the repository root.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-打开[开发页](http://127.0.0.1:8000/dev/index.dev.html)，用浏览器的手机视图体验。截图取自这个页面。保存、发笔记和赞赏使用模拟接口，不会触发真实操作。
+Open the [development page](http://127.0.0.1:8000/dev/index.dev.html) in mobile view. The screenshots come from this page. Saving, posting and tipping are simulated.
 
-## 开发与验证
+## Development and testing
 
-小红书小工具和桌面命令行共用[断行和分页](src/layout.js)、[Canvas 测量与绘制](src/engine.js)、[模板](src/themes.js)和 [Noto Serif SC 字体](src/assets/fonts/)。手机端的[编辑、预览与发布](src/app.js)留在小工具里。PC 端由 Python 读取文稿和本地素材，通过 EgoLite 调用同一个引擎，最后校验并写出 PNG。
+The mobile tool and CLI share [line wrapping and pagination](src/layout.js), [Canvas measurement and rendering](src/engine.js), [themes](src/themes.js) and [Noto Serif SC fonts](src/assets/fonts/). [Editing, preview and posting](src/app.js) stay on mobile. On macOS, Python reads local files, runs the same engine in EgoLite, validates the PNGs and writes them to disk.
 
-对比两端时，请使用同一份文字、署名、头像、画布尺寸和便签配置。公开 CLI 默认青墨配色。副标题、落款、插图和富文本等[桌面扩展](cli/desktop.js)会改变可用版面，相关代码不随手机 ZIP 分发。
+For comparisons, match the text, byline, avatar, canvas size and note settings. The public CLI defaults to Qingmo. [Desktop extensions](cli/desktop.js) such as subtitles, signatures, images and rich text affect layout and are excluded from the mobile ZIP.
 
 ```sh
 (cd cli && python3 -m unittest discover -s tests)
 bash scripts/check.sh
-node scripts/review.mjs --desktop  # 五主题回归并比对同款便签的两端 PNG，省略 --desktop 可仅测手机端
+node scripts/review.mjs --desktop
 ```
 
-小工具测试与打包需要 Node.js 22.4+、Bash 和 zip。构建会重建 `dist/` 并覆盖 `xiaozhitiao.zip`，包内仅含手机端运行文件。浏览器回归另需 EgoLite 与 unzip，非默认安装位置可设置 `EGO_LITE_PATH`。截图输出至 `_review/`。
+The last command checks five themes and compares matching note PNGs across platforms. Omit `--desktop` for mobile only.
 
-## 许可
+Testing and packaging require Node.js 22.4+, Bash and zip. Building recreates `dist/` and overwrites `xiaozhitiao.zip` with mobile runtime files only. Browser tests also require EgoLite and unzip. Set `EGO_LITE_PATH` for a nonstandard installation. Screenshots go to `_review/`.
 
-原创代码采用 [MIT](LICENSE)。随附的字体子集沿用 SIL OFL 1.1，详见[第三方声明](THIRD_PARTY_NOTICES.md)。本项目由个人开发，与小红书官方无隶属关系。
+## License
+
+Original code is licensed under [MIT](LICENSE). Font subsets retain SIL OFL 1.1. See [third-party notices](THIRD_PARTY_NOTICES.md). This independent project is unaffiliated with Xiaohongshu.
+
+## Support the project
+
+If Xiaozhitiao saves you time, [star the project](https://github.com/yuanfoudev/xiaozhitiao). I share tools I use at work and at home. [Follow me on GitHub](https://github.com/yuanfoudev).
