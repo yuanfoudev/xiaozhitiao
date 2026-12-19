@@ -47,6 +47,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="1080x1440",
         help="目标像素尺寸（默认 1080x1440 小红书高清 3:4；可选 750x1000 或 1125x1500）",
     )
+    ap.add_argument("--format", choices=["png", "pdf"], default="png", help="默认 PNG，分页模式可选 PDF 合册")
+    ap.add_argument("--pdf-credit", action="store_true", help="在 PDF 末页显示小纸条项目链接")
     ap.add_argument("--out-dir", default=DEFAULT_OUT_DIR, help="输出目录（默认 out，可由本机配置覆盖）")
     ap.add_argument("--prefix", default="", help="输出文件名前缀（英文下划线；默认自动生成带日期前缀）")
     ap.add_argument("--author", help="顶部作者名（优先于 frontmatter）")
@@ -69,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
 
     opts = RenderOptions(
         mode=args.mode,
+        format=args.format,
+        pdf_credit=args.pdf_credit,
         density=args.density,
         size=args.size,
         out_dir=Path(os.path.expanduser(args.out_dir)),

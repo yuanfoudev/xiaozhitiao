@@ -167,7 +167,7 @@ class TestEgoLiteRenderer(unittest.TestCase):
             rows = [line for page in pages for line in page]
             self.assertEqual([r["text"] for r in rows if r["kind"] == "image"], ["图注"])
             self.assertEqual([r["text"] for r in rows if r["kind"] == "code"], ["    A␣ B   "])
-            self.assertEqual([r["text"] for r in rows if r["kind"] == "item"], ["春天到了", "A+B"])
+            self.assertEqual([r["text"] for r in rows if r["kind"] == "ol_item"], ["1. 春天到了", "2. A+B"])
             self.assertEqual("".join(r["text"] for r in rows if r["kind"] == "body"), "读书。" * 180)
             self.assertGreater(len(pages[-1]), 1)
             self.assertEqual(pages[-1][-1]["text"], "完")

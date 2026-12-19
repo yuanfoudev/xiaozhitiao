@@ -14,7 +14,7 @@ test('普通稿与手机按块一致，段内换行、空行、引文及分隔�
   ]), parse(source).blocks);
 });
 
-test('标题由上游提取，保留下游收到的所有一级标题和独立列表编号', () => {
+test('标题由上游提取，保留所有一级标题，有序编号与文字同排，粗体仅覆盖正文', () => {
   assert.deepEqual(convert({ title: '指定 & 名' }, [
     { kind: 'h1', html: '原题' }, { kind: 'h3', html: '方法' },
     { kind: 'ol_item', html: '17. <strong>首项</strong>' },
@@ -22,7 +22,7 @@ test('标题由上游提取，保留下游收到的所有一级标题和独立�
   ]), [
     { kind: 'title', text: '指定 & 名' }, { kind: 'heading', text: '原题', rule: false },
     { kind: 'subheading', text: '方法', rule: false },
-    { kind: 'item', marker: '17.', text: '首项', rule: false, spans: [{ start: 0, end: 2, bold: true }] },
+    { kind: 'ol_item', text: '17. 首项', rule: false, spans: [{ start: 4, end: 6, bold: true }] },
     { kind: 'item', text: '2. 文本', rule: false },
   ]);
 });

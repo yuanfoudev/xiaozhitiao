@@ -4,7 +4,7 @@
 <p align="center">Fold your words into little notes.</p>
 <p align="center"><a href="#mobile">Xiaohongshu</a> · <a href="#macos">macOS CLI</a> · <a href="#obsidian">Obsidian</a> · <a href="https://happyfou.com/posts/xiaohongshu-minitool-from-0-to-1/">Build story (Chinese)</a> · <a href="LICENSE">MIT</a></p>
 
-Turn text into 3:4 PNG cards on your phone or from the macOS command line. In Obsidian Desktop, copy a selection as an image or export a whole note. All three render locally without a backend.
+Turn text into image cards on your phone. On the desktop, use the macOS CLI or the Obsidian plugin to turn a Markdown note into images or a single bookmarked PDF. Everything renders locally.
 
 ![The same essay in five mobile styles](docs/themes.png)
 
@@ -42,13 +42,25 @@ Start with `out/walk_01.png`. Cards default to 1080 × 1440 pixels. Line and pag
 python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --prefix letter
 ```
 
+### Export Markdown as a PDF
+
+To share the same essay as a single file, run this command from the repository root.
+
+```sh
+python3 cli/render.py fixtures/sample_long.md --format pdf --out-dir out --prefix booklet
+```
+
+Open `out/booklet.pdf`. Headings (H1–H6) become bookmarks. Standalone links to unique headings in the same document remain clickable. The PDF uses paginated cards as images without a searchable text layer. PNG remains the default. Add `--pdf-credit` to include a project link on the last page.
+
 The CLI also supports inline images, author subtitles and closing signatures. Render only trusted local documents. See the [desktop guide](cli/README.md).
 
 ## Obsidian
 
 https://github.com/user-attachments/assets/262bce3a-3b74-4ac4-97c7-cca67fbac28e
 
-In Obsidian Desktop, select text, right-click **Copy selection as image**, then paste into a chat. Click the paper crane to preview a whole note and export a long image or a set of cards.
+In Obsidian Desktop, right-click a selection and choose `Copy selection as image` to paste it into a chat. Choose `Export selection as PDF…` to save just the selected passages.
+
+For a complete note, click the paper crane, switch to `Pages`, set `File format` to PDF and click `Save PDF`. Whole notes include heading bookmarks. Selections omit document navigation.
 
 [Installation and usage](https://github.com/yuanfoudev/obsidian-xiaozhitiao) · [Download the plugin](https://github.com/yuanfoudev/obsidian-xiaozhitiao/releases/latest)
 

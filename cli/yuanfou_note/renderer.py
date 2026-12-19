@@ -68,6 +68,8 @@ class RenderOptions:
     ego_lite_path: str = EGO_LITE_PATH
     # 仅供反向拦截测试注入
     _debug_force_overflow: bool = False
+    format: str = "png"
+    pdf_credit: bool = False
 
 
 def parse_size(size_str: str) -> tuple[int, int]:
@@ -126,7 +128,8 @@ def _prepare_assets_and_blocks(
 
     blocks = list(doc.blocks)
     # 若未显式指定 title，且首个块是 H1，自动提升为首张卡片的大标题，避免正文重复
-    if not title and blocks and blocks[0].kind == "h1":
+    promoted = bool(not title and blocks and blocks[0].kind == "h1")
+    if promoted:
         title = blocks[0].text
         blocks = blocks[1:]
 
@@ -163,6 +166,7 @@ def _prepare_assets_and_blocks(
             item["src"] = dst.name
 
     config = {
+        "pdf": opts.format == "pdf", "pdfCredit": opts.pdf_credit, "promotedTitle": promoted,
         "author": author,
         "subtitle": subtitle,
         "title": title,
@@ -183,15 +187,16 @@ def _build_job(config: dict, payload: list) -> str:
             raise RenderError(f"共享字体不存在：{font}")
         faces.append(f'@font-face {{font-family:NoteSerif;font-weight:{weight};'
                      f'src:url("{font.as_uri()}") format("woff2");}}')
+    pdf_scripts = ("src/pdf.js",) if config.get("pdf") else ()
     scripts = "".join(
         f'<script src="{(theme.ROOT / file).as_uri()}"></script>'
-        for file in ("src/themes.js", "src/layout.js", "src/engine.js", "cli/blocks.js", "cli/desktop.js")
+        for file in ("src/themes.js", "src/layout.js", "src/engine.js", *pdf_scripts, "cli/blocks.js", "cli/desktop.js")
     )
     data = json.dumps([config, payload], ensure_ascii=False).replace("<", r"\u003c")
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' file:; img-src file: data: blob:; font-src file:">
-<style>{"".join(faces)}</style>{scripts}</head>
+<style>#result{{display:none}}{"".join(faces)}</style>{scripts}</head>
 <body><pre id="result"></pre>
 <script>
 (async () => {{
@@ -272,6 +277,34 @@ def _validate_pages(result: dict, opts: RenderOptions) -> tuple[list, list]:
     return files, outputs
 
 
+def _validate_pdf(result: dict, opts: RenderOptions) -> tuple[list, list]:
+    """Check the shared writer's page tree and cross-reference table before delivery."""
+    trace, kinds = result.get("trace"), result.get("page_last_kinds")
+    if not isinstance(trace, list) or not trace or not all(trace) or not isinstance(kinds, list) or len(trace) != len(kinds):
+        raise RenderError("PDF 分页记录不完整")
+    if not isinstance(result.get("pdf"), str):
+        raise RenderError("未收到 PDF")
+    try:
+        data = base64.b64decode(result["pdf"], validate=True)
+    except ValueError as exc:
+        raise RenderError("PDF 数据损坏") from exc
+    end = re.search(rb"startxref\n(\d+)\n%%EOF\n$", data[-128:])
+    if not data.startswith(b"%PDF-1.7\n") or not end:
+        raise RenderError("PDF 文件不完整")
+    table = data[int(end[1]):].splitlines()
+    count = len(trace)
+    if len(table) < 3*count+5 or table[0] != b"xref" or table[1] != f"0 {len(table)-7}".encode():
+        raise RenderError("PDF 索引损坏")
+    for i, row in enumerate(table[3:-5], 1):
+        if not row[:10].isdigit() or not data.startswith(f"{i} 0 obj\n".encode(), int(row[:10])):
+            raise RenderError("PDF 对象定位错误")
+        if i == 2 and not data.startswith(f"2 0 obj\n<< /Type /Pages /Count {count} ".encode(), int(row[:10])):
+            raise RenderError("PDF 页数与排版结果不符")
+    width, height = parse_size(opts.size)
+    name = opts.prefix + ".pdf"
+    return [(name, data)], [{"path": str(opts.out_dir / name), "width": width, "height": height, "pages": count}]
+
+
 def _deliver(out: Path, files: list[tuple[str, bytes]]) -> None:
     """Stage on the target filesystem. Restore existing outputs if publication fails."""
     out.mkdir(parents=True, exist_ok=True)
@@ -312,12 +345,17 @@ def render_markdown_file(md_path: Path, opts: RenderOptions) -> dict[str, Any]:
 def render_markdown_text(
     raw_markdown: str, opts: RenderOptions, base_dir: Path | None = None
 ) -> dict[str, Any]:
+    # XZT-CLI-PDF-001 Do not change the default PNG output or coerce long images to pages.
+    if opts.format not in ("png", "pdf") or (opts.pdf_credit and opts.format != "pdf"):
+        raise RenderError("仅支持 PNG 和 PDF，--pdf-credit 仅用于 PDF")
+    if opts.format == "pdf" and opts.mode != "slice":
+        raise RenderError("PDF 仅支持分页模式 --mode slice")
     if opts.mode not in ("slice", "long") or opts.density not in ("compact", "original"):
         raise RenderError("不支持的模式或密度")
     if not opts.prefix or Path(opts.prefix).name != opts.prefix:
         raise RenderError("输出前缀只能是文件名")
     width, height = parse_size(opts.size)
-    doc = parse_markdown(raw_markdown, base_dir=base_dir)
+    doc = parse_markdown(raw_markdown, base_dir=base_dir, pdf=opts.format == "pdf")
     work = Path(tempfile.mkdtemp(prefix="xiaozhitiao_"))
     try:
         config, payload = _prepare_assets_and_blocks(doc, opts, work)
@@ -327,12 +365,16 @@ def render_markdown_text(
         process = _run_ego_lite(opts.ego_lite_path, ["--virtual-time-budget=15000", job.as_uri()],
                                 user_data_dir=work / "profile")
         rendered = _read_result(process.stdout)
-        files, outputs = _validate_pages(rendered, opts)
+        validate = _validate_pdf if opts.format == "pdf" else _validate_pages
+        files, outputs = validate(rendered, opts)
         result = {
             "mode": opts.mode, "density": opts.density,
             "dpr": theme.compute_canvas_geometry(width, height)[2],
             "page_count": len(outputs), "size": f"{width}x{outputs[0]['height']}", "outputs": outputs,
         }
+        if opts.format == "pdf":
+            result.update(format="pdf", page_count=len(rendered["trace"]), bookmarks=rendered["bookmarks"],
+                          internal_links=rendered["internal_links"], pdf_credit=opts.pdf_credit)
         if opts.mode == "slice":
             result.update(page_last_kinds=rendered["page_last_kinds"], metrics=rendered.get("metrics"))
         if opts.keep_tmp:

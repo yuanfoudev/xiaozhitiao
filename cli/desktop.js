@@ -30,6 +30,8 @@
       styles.title = sized(styles.title,'title',84,120,52);
       styles.quote = sized(styles.quote,'quote',46,86,52);
     }
+    // Numbered lines use the body ink and left margin, with the original list gap.
+    styles.ol_item = { ...styles.item, indent: 0 };
     styles.subheading = { ...styles.heading, size: styles.body.size, height: styles.body.height };
     if (!config.framed) {
       paper.palette = { paper:'#FAFBF7', ink:'#192C2B', muted:'#375C55', quote:'#E6F1EC', bar:'#28725D' };
@@ -129,13 +131,6 @@
     const noteHeight = note.length ? 32 + 46*note.length : 0;
     for (const block of blocks) {
       if (block.spans) inline(block,info.family);
-      if (block.marker) {
-        const style = paper.styles.item;
-        ctx.font = engine.font(style,info.family);
-        const indent = Math.ceil(ctx.measureText(block.marker).width)+24;
-        if (indent >= width-style.size) throw Error('编号过长');
-        block.style = { ...style, indent };
-      }
       if (block.kind === 'code') {
         const font = '500 32px Menlo, monospace';
         ctx.font = font;
@@ -186,6 +181,32 @@
     }
   }
 
+  // Transport the stream through dump-dom without retaining all page canvases.
+  // Chunk boundaries must be multiples of three bytes before base64 concatenation.
+  async function encodePdf(model,draw) {
+    const stream=window.CardPDF.pdfStream(model,draw,{cli:true});
+    if(Uint8Array.prototype.toBase64){
+      const chunks=[];
+      let size=0;
+      for await(const chunk of stream){chunks.push(chunk);size+=chunk.length;}
+      const bytes=new Uint8Array(size);
+      let offset=0;
+      for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+      return bytes.toBase64();
+    }
+    const parts=[];
+    let tail='';
+    for await(const data of stream){
+      for(let i=0;i<data.length;i+=24576){
+        const s=tail+String.fromCharCode(...data.subarray(i,i+24576));
+        const end=s.length-s.length%3;
+        parts.push(btoa(s.slice(0,end)));
+        tail=s.slice(end);
+      }
+    }
+    return parts.join('')+btoa(tail);
+  }
+
   // XZT-CLI-001 Validate every page before returning any files to Python.
   window.renderDesktop = async function(config, payload) {
     const canvas = document.createElement('canvas');
@@ -197,8 +218,11 @@
     const blocks = window.DesktopBlocks.convert(config,payload);
     if (!blocks.length) throw Error('无可渲染内容');
     await extensions(ctx,blocks,paper,info,config);
-    const fixed = long || config.density==='original' || blocks.some(b=>b.style);
-    const model = engine.fit(ctx,blocks,paper,info,fixed?'fixed':'auto',layout);
+    if(config.pdf)window.CardPDF.markRows(blocks);
+    info.alignTop = long || config.density==='original' || blocks.some(b=>b.style);
+    // The published layout engine needs an explicit fixed size for unbounded long canvases.
+    const size = info.alignTop || config.pdf ? 'fixed' : 'auto';
+    const model = engine.fit(ctx,blocks,paper,info,size,layout);
     const {pages,styles} = model;
     if (!pages.length || (long && pages.length !== 1)) throw Error('页数异常');
     if (config.force_overflow) pages[0].at(-1).y = paper.bottom + 1;
@@ -217,18 +241,44 @@
     ctx.scale(ratio,ratio);
     const images = [], trace = [], page_last_kinds = [];
     const kinds = { body:'p', heading:'h2', subheading:'h3', item:'ul_item' };
-    for (const [index,page] of pages.entries()) {
+    const nav=config.pdf && window.CardPDF.navigation(model,paper.pageHeight,config.pdfCredit);
+    function draw(index) {
+      const page=pages[index];
       if (!page.length || page.some(line=>lower(line)>paper.bottom+.001)) throw Error('版心溢出或空页');
       engine.draw(ctx,index,{ ...model,theme:paper,info });
-      const png = canvas.toDataURL('image/png');
-      if (!png.startsWith('data:image/png;base64,')) throw Error('画布导出失败');
-      images.push(png);
+      if(nav?.credit && index===pages.length-1){
+        window.CardPDF.drawCredit(ctx,nav,'由小纸条排版生成',paper.palette.muted,'system-ui, sans-serif',60);
+      }
       trace.push(page.map(({text,y,kind,first,rule})=>({text,y,kind,first,rule})));
       const last = page.at(-1);
-      page_last_kinds.push(last.marker ? 'ol_item' : kinds[last.kind] || last.kind);
+      page_last_kinds.push(kinds[last.kind] || last.kind);
+    }
+    const result={trace,page_last_kinds};
+    if(nav){
+      // XZT-CLI-PDF-001 Same measured rows, no intermediate PNG files.
+      result.pdf=await encodePdf({nav,count:pages.length,width:config.width,height},index=>{
+        draw(index);
+        const jpeg=canvas.toDataURL('image/jpeg',.95);
+        if(!jpeg.startsWith('data:image/jpeg;base64,'))throw Error('JPEG 编码失败');
+        const b64=jpeg.slice('data:image/jpeg;base64,'.length);
+        if(Uint8Array.fromBase64)return Uint8Array.fromBase64(b64);
+        const binary=atob(b64),data=new Uint8Array(binary.length);
+        for(let i=0;i<data.length;i++)data[i]=binary.charCodeAt(i);
+        return data;
+      });
+      result.bookmarks=nav.headings.length;
+      result.internal_links=nav.links.length;
+    }else{
+      for(let i=0;i<pages.length;i++){
+        draw(i);
+        const png=canvas.toDataURL('image/png');
+        if(!png.startsWith('data:image/png;base64,'))throw Error('画布导出失败');
+        images.push(png);
+      }
+      result.images=images;
     }
     const first = paper.start(info,blocks[0].kind==='title');
-    return {images,trace,page_last_kinds,metrics:{
+    return {...result,metrics:{
       innerContentH:paper.bottom-paper.top,firstHeaderH:first-paper.top,contHeaderH:0,footerH:blocks.at(-1).kind==='endnote'?blocks.at(-1).style.height:0
     }};
   };

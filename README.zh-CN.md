@@ -4,7 +4,7 @@
 <p align="center">写下的话，折成小纸条。</p>
 <p align="center"><a href="#手机上做图">小红书小工具</a> · <a href="#电脑上做图">macOS 命令行</a> · <a href="#obsidian">Obsidian</a> · <a href="https://happyfou.com/posts/xiaohongshu-minitool-from-0-to-1/">开发手记</a> · <a href="LICENSE">MIT</a></p>
 
-手机和 macOS 命令行可将文字排成一组 3:4 的 PNG 图卡。Obsidian 桌面插件还支持选区复制与整篇导出。三个入口均在本地排版，无需自建服务。
+小纸条把文字排成图卡。手机上粘贴文字即可出图。用 macOS 命令行或 Obsidian 桌面插件，还能把整篇 Markdown 笔记排成一本带书签的 PDF。排版和导出都在本机完成。
 
 ![同一篇随笔在便签、备忘录、深色、渐变、黑曜五种手机模板下的首页](docs/themes.png)
 
@@ -42,13 +42,25 @@ python3 cli/render.py fixtures/sample_long.md --out-dir out --prefix walk
 python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --prefix letter
 ```
 
+### 把 Markdown 导出为 PDF
+
+把同一篇文章按阅读顺序合成一份 PDF，直接发给读者。
+
+```sh
+python3 cli/render.py fixtures/sample_long.md --format pdf --out-dir out --prefix booklet
+```
+
+打开 `out/booklet.pdf`。一到六级标题会生成书签，独立成行且能唯一定位的文内目录链接可以跳转。PDF 沿用分页版式，正文是图片，没有可搜索的文字层。默认仍然导出 PNG。需要在 PDF 末页注明制作工具时，加上 `--pdf-credit`。
+
 命令行还支持正文插图、作者副标题和末页落款。只渲染可信的本地文稿，详见[桌面使用说明](cli/README.md)。
 
 ## Obsidian
 
 https://github.com/user-attachments/assets/262bce3a-3b74-4ac4-97c7-cca67fbac28e
 
-在 Obsidian 桌面版选中文字，右键选择「导出选中内容为图片」，然后到聊天窗口粘贴。点击纸鹤可预览整篇笔记，导出长图或分页图卡。
+在 Obsidian 桌面版选中文字，右键选择「导出选中内容为图片」，即可粘贴到聊天窗口。也可以选择「导出选中内容为 PDF…」，只保存选中的段落。
+
+导出整篇笔记时，点击纸鹤，切换到「分页」，将「文件格式」设为 PDF，点击「保存 PDF」。整篇导出保留标题书签，选区导出不带整篇导航。
 
 [中文安装与使用说明](https://github.com/yuanfoudev/obsidian-xiaozhitiao/blob/main/README.zh-CN.md) · [下载插件](https://github.com/yuanfoudev/obsidian-xiaozhitiao/releases/latest)
 

@@ -1,6 +1,6 @@
 ## 小纸条 · 桌面命令行
 
-把 Markdown 生成一组 3:4 图卡或一张连续长图。Python 处理输入、个人配置和图片交付，EgoLite 加载手机端共用的 Canvas 引擎完成断行、分页和绘制。公开版默认青墨配色，已有双框个人配置沿用便签外观。
+将 Markdown 导出为分页 PDF、一组 3:4 图卡或一张连续长图。Python 处理输入、个人配置和图片交付，EgoLite 加载手机端共用的 Canvas 引擎完成断行、分页和绘制。公开版默认青墨配色，已有双框个人配置沿用便签外观。
 
 需要 macOS、Python 3.10 或更高版本、安装在应用程序目录的 EgoLite。无需安装 Python 第三方包。非默认安装路径可通过 `EGO_LITE_PATH` 指定 EgoLite 可执行文件。
 
@@ -18,6 +18,18 @@ python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --p
 打开 `out/walk_01.png` 查看第一张，后续页按序编号。第二条命令生成 `out/letter_long.png`。命令行会打印 JSON，列出实际页数、文件路径和像素尺寸。重新使用相同前缀会覆盖同名图片，旧的多余页不会自动删除。
 
 桌面端一次渲染整篇文章，不受小红书单次发布张数限制。全部 PNG 通过完整性和尺寸检查后，程序才向输出目录交付。若长图超过单边 32767 像素或总计 1 亿像素，请改用默认分页模式。
+
+### PDF 合册
+
+```sh
+python3 cli/render.py fixtures/sample_long.md --format pdf --out-dir out --prefix booklet --avatar none --author ""
+```
+
+默认输出仍为 PNG。选择 PDF 时，只生成 `out/booklet.pdf`，同名文件沿用原交付规则覆盖。此格式仅支持分页，不能与 `--mode long` 同用。可选 `--pdf-credit` 在末页添加指向小纸条主仓的署名，默认关闭。它与个人头像、作者名和落款相互独立。
+
+PDF 正文为图片，不含可搜索的文字层。根据一到六级标题生成书签，独立行或列表项中的 `[目录项](#标题)`、`[[#标题|目录项]]` 只跳到唯一匹配的同篇标题，不插入目录页。CLI 使用自己的便签版式，不读取 Obsidian 的自定义样式、页码或偏好。合册代码在 `src/pdf.js`，仅桌面端使用。
+
+命令返回的 JSON 中，`outputs[0].path` 是 PDF 路径，`page_count`、`bookmarks`、`internal_links` 分别为实际页数、书签数和内部链接区域数。处理长文时，浏览器和 Python 之间仍需传递整份文件。
 
 ### 纸张与署名
 

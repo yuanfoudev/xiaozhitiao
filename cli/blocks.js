@@ -32,6 +32,16 @@
   function convert(config, payload) {
     const blocks = [];
     if (config.title) blocks.push({ kind: 'title', text: config.title });
+    if(config.pdf && config.promotedTitle)blocks[0].depth=1;
+    function annotate(item,raw,prefix=""){
+      if(!config.pdf)return item;
+      const target=window.CardPDF.localTarget(raw);
+      if(!target)return item;
+      item.pdfTarget=target;
+      const wiki=/^\[\[#([^|\]]+)(?:\|([^\]]+))?\]\]$/.exec(raw.trim());
+      if(wiki)item.text=prefix+(wiki[2]||wiki[1]);
+      return item;
+    }
     let rule = false;
     for (const block of payload) {
       const { kind, html, raw_text } = block;
@@ -41,37 +51,41 @@
       }
       if (kind === 'h1' && blocks[0]?.kind !== 'title') {
         const content = html === undefined ? { text: raw_text } : inline(html);
-        blocks.unshift({ kind: 'title', ...content });
+        blocks.unshift({ kind: 'title', ...content, ...(config.pdf?{depth:1}:{}) });
       } else if (kind === 'p') {
         // Python groups consecutive lines into a paragraph. The mobile
         // layout keeps one block per line and suppresses the gap inside it.
         const lines = html === undefined ? raw_text.split('\n') : html.split('<br>');
+        const rawLines = config.pdf ? raw_text.split('\n') : [];
         lines.forEach((line, i) => {
           const content = html === undefined ? { text: line } : inline(line);
-          blocks.push({ kind: 'body', rule: rule && i === 0, continuation: i > 0, ...content });
+          blocks.push(annotate({ kind: 'body', rule: rule && i === 0, continuation: i > 0, ...content },rawLines[i]));
         });
       } else if (kind === 'code') {
         blocks.push({ kind, rule, text: raw_text });
       } else if (kind === 'image') {
         blocks.push({ kind, rule, text: block.alt || '', src: block.src });
       } else {
-        const mapped = { h1: 'heading', h2: 'heading', h3: 'subheading',
-          quote: 'quote', ul_item: 'item', ol_item: 'item' }[kind];
+        const mapped = { h1: 'heading', h2: 'heading', h3: 'subheading', h4:'subheading', h5:'subheading', h6:'subheading',
+          quote: 'quote', ul_item: 'item', ol_item: 'ol_item' }[kind];
         if (!mapped) throw new Error('Unsupported desktop block: ' + kind);
         let source = html ?? raw_text;
         const item = { kind: mapped, rule };
-        if (kind === 'ol_item') {
-          const match = /^(\p{Nd}+\.)\s+/u.exec(source);
-          if (match) {
-            item.marker = match[1];
-            source = source.slice(match[0].length);
-          }
-        }
         if (kind === 'quote') {
           const separator = html === undefined ? '\n' : '<br>';
           source = source.split(separator).map(line => line.trim()).join(separator);
         }
-        blocks.push({ ...item, ...(html === undefined ? { text: source } : inline(source)) });
+        if(config.pdf && /^h[1-6]$/.test(kind))item.depth=Number(kind[1]);
+        Object.assign(item,html===undefined?{text:source}:inline(source));
+        // Keep the number inside the painted text, including rich-text offsets.
+        // Only strip it for the PDF destination lookup, never for drawing.
+        if(config.pdf && kind==='ol_item'){
+          const prefix=/^\p{Nd}+\.\s+/u.exec(raw_text)?.[0] || '';
+          annotate(item,raw_text.slice(prefix.length),prefix);
+        }else if(config.pdf && mapped==='item'){
+          annotate(item,raw_text);
+        }
+        blocks.push(item);
       }
       rule = false;
     }

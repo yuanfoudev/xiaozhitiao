@@ -31,6 +31,7 @@ ITALIC_RE = re.compile(r"(?<!\*)\*([^*]+)\*(?!\*)")
 LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 IMAGE_LINE_RE = re.compile(r"^!\[([^\]]*)\]\(([^)]+)\)\s*$")
 HEADING_RE = re.compile(r"^(#{1,3})\s+(.+?)\s*$")
+PDF_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 UL_RE = re.compile(r"^\s*[-*+]\s+(.+?)\s*$")
 OL_RE = re.compile(r"^\s*(\d+)\.\s+(.+?)\s*$")
 HR_RE = re.compile(r"^\s*(?:---+|___+|\*\*\*+)\s*$")
@@ -92,8 +93,9 @@ def _resolve_image_path(src: str, base_dir: Path | None) -> str:
     return str(path)
 
 
-def parse_markdown(raw: str, base_dir: Path | None = None) -> Document:
+def parse_markdown(raw: str, base_dir: Path | None = None, *, pdf: bool = False) -> Document:
     """将 Markdown 文本解析为 Document(meta, blocks)。"""
+    heading = PDF_HEADING_RE if pdf else HEADING_RE
     meta, body = parse_frontmatter(raw)
     lines = body.splitlines()
     blocks: list[Block] = []
@@ -140,7 +142,7 @@ def parse_markdown(raw: str, base_dir: Path | None = None) -> Document:
             continue
 
         # 标题
-        h_m = HEADING_RE.match(stripped)
+        h_m = heading.match(stripped)
         if h_m:
             level = len(h_m.group(1))
             blocks.append(Block(kind=f"h{level}", text=h_m.group(2).strip()))
@@ -192,7 +194,7 @@ def parse_markdown(raw: str, base_dir: Path | None = None) -> Document:
                 or nxt_s.startswith(">")
                 or HR_RE.match(nxt)
                 or IMAGE_LINE_RE.match(nxt_s)
-                or HEADING_RE.match(nxt_s)
+                or heading.match(nxt_s)
                 or UL_RE.match(nxt)
                 or OL_RE.match(nxt)
             ):
@@ -208,7 +210,7 @@ def blocks_to_payload(blocks: list[Block]) -> list[dict[str, Any]]:
     """序列化块列表供浏览器分页脚本消费。"""
     payload: list[dict[str, Any]] = []
     for blk in blocks:
-        if blk.kind in ("h1", "h2", "h3", "p", "quote"):
+        if blk.kind in ("h1", "h2", "h3", "h4", "h5", "h6", "p", "quote"):
             payload.append(
                 {
                     "kind": blk.kind,
