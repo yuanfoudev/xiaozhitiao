@@ -59,6 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--avatar",
         help="头像选择：本机预设名、none（隐藏）或本地图片路径",
     )
+    ap.add_argument("--remote-images", action="store_true",
+                    help="本次允许请求公网图片及跳转地址，HTTP 为明文，需安装 Node.js")
     ap.add_argument("--keep-tmp", action="store_true", help="保留临时 HTML、素材和 trace.json 便于排查")
     return ap
 
@@ -83,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         footer=args.footer,
         avatar=args.avatar,
         keep_tmp=args.keep_tmp,
+        remote_images=args.remote_images,
     )
     try:
         res = render_markdown_file(md_path, opts)

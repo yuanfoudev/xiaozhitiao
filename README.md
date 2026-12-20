@@ -52,7 +52,7 @@ python3 cli/render.py fixtures/sample_long.md --format pdf --out-dir out --prefi
 
 Open `out/booklet.pdf`. Headings (H1–H6) become bookmarks. Standalone links to unique headings in the same document remain clickable. The PDF uses paginated cards as images without a searchable text layer. PNG remains the default. Add `--pdf-credit` to include a project link on the last page.
 
-The CLI also supports inline images, author subtitles and closing signatures. Render only trusted local documents. See the [desktop guide](cli/README.md).
+The CLI also supports inline images, author subtitles and closing signatures. Exporting a note or copying a selection in Obsidian can request embedded remote images. The CLI loads them only with `--remote-images` (Node.js 20+). Only render trusted notes. See the [desktop guide](cli/README.md).
 
 ## Obsidian
 

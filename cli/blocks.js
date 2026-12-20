@@ -64,7 +64,7 @@
       } else if (kind === 'code') {
         blocks.push({ kind, rule, text: raw_text });
       } else if (kind === 'image') {
-        blocks.push({ kind, rule, text: block.alt || '', src: block.src });
+        blocks.push({ kind, rule, text: block.alt || '', ...(block.bitmap ? {bitmap:block.bitmap} : {src:block.src}) });
       } else {
         const mapped = { h1: 'heading', h2: 'heading', h3: 'subheading', h4:'subheading', h5:'subheading', h6:'subheading',
           quote: 'quote', ul_item: 'item', ol_item: 'ol_item' }[kind];

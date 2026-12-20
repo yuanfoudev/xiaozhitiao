@@ -29,7 +29,7 @@ INLINE_CODE_RE = re.compile(r"`([^`]+)`")
 BOLD_RE = re.compile(r"\*\*([^*]+)\*\*|__([^_]+)__")
 ITALIC_RE = re.compile(r"(?<!\*)\*([^*]+)\*(?!\*)")
 LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
-IMAGE_LINE_RE = re.compile(r"^!\[([^\]]*)\]\(([^)]+)\)\s*$")
+IMAGE_LINE_RE = re.compile(r"^!\[([^\]]*)\]\(((?:[^()]|\([^()]*\))+)\)\s*$")
 HEADING_RE = re.compile(r"^(#{1,3})\s+(.+?)\s*$")
 PDF_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 UL_RE = re.compile(r"^\s*[-*+]\s+(.+?)\s*$")
@@ -84,7 +84,12 @@ def parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
 
 def _resolve_image_path(src: str, base_dir: Path | None) -> str:
     src = src.strip()
-    if src.startswith(("http://", "https://", "file://", "data:")):
+    if re.match(r"<?https?://", src, re.I):
+        src = re.sub(r"""\s+["'][^"']*["']$""", "", src)
+        if src.startswith("<") and src.endswith(">"):
+            src = src[1:-1]
+        return re.sub(r"\\([()])", r"\1", src)
+    if src.startswith(("file://", "data:")):
         return src
     expanded = os.path.expanduser(src)
     path = Path(expanded)
@@ -97,7 +102,29 @@ def parse_markdown(raw: str, base_dir: Path | None = None, *, pdf: bool = False)
     """将 Markdown 文本解析为 Document(meta, blocks)。"""
     heading = PDF_HEADING_RE if pdf else HEADING_RE
     meta, body = parse_frontmatter(raw)
+    # XZT-REMOTE-001: never fetch images inside hidden multi-line comments.
+    # Keep the existing Markdown text flow and suppress only image candidates.
     lines = body.splitlines()
+    hidden_images = set()
+    if "<!--" in body or "%%" in body:
+        close = None
+        fence_marker = ""
+        for index, line in enumerate(lines):
+            if fence_marker:
+                if re.fullmatch(fence_marker[0] + "{%d,}" % len(fence_marker), line.strip()):
+                    fence_marker = ""
+                continue
+            edge = re.match(r"^(`{3,}|~{3,})", line.strip())
+            if not close and edge:
+                fence_marker = edge[1]
+                continue
+            if close and IMAGE_LINE_RE.match(line.strip()):
+                hidden_images.add(index)
+            for token in re.findall(r"<!--|-->|%%", line):
+                if close == token:
+                    close = None
+                elif not close and token != "-->":
+                    close = "-->" if token == "<!--" else "%%"
     blocks: list[Block] = []
     i = 0
     n = len(lines)
@@ -111,10 +138,11 @@ def parse_markdown(raw: str, base_dir: Path | None = None, *, pdf: bool = False)
             continue
 
         # 围栏代码块
-        if stripped.startswith("```"):
+        fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fence:
             code_lines: list[str] = []
             i += 1
-            while i < n and not lines[i].strip().startswith("```"):
+            while i < n and not re.fullmatch(fence[1][0] + "{%d,}" % len(fence[1]), lines[i].strip()):
                 code_lines.append(lines[i])
                 i += 1
             if i < n:
@@ -131,6 +159,10 @@ def parse_markdown(raw: str, base_dir: Path | None = None, *, pdf: bool = False)
         # 图片独行
         img_m = IMAGE_LINE_RE.match(stripped)
         if img_m:
+            if i in hidden_images or (line.startswith(("    ", "\t")) and
+                                      re.match(r"<?https?://", img_m.group(2).strip(), re.I)):
+                i += 1
+                continue
             blocks.append(
                 Block(
                     kind="image",
@@ -190,7 +222,7 @@ def parse_markdown(raw: str, base_dir: Path | None = None, *, pdf: bool = False)
             nxt_s = nxt.strip()
             if (
                 not nxt_s
-                or nxt_s.startswith("```")
+                or nxt_s.startswith(("```", "~~~"))
                 or nxt_s.startswith(">")
                 or HR_RE.match(nxt)
                 or IMAGE_LINE_RE.match(nxt_s)

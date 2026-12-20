@@ -52,7 +52,7 @@ python3 cli/render.py fixtures/sample_long.md --format pdf --out-dir out --prefi
 
 打开 `out/booklet.pdf`。一到六级标题会生成书签，独立成行且能唯一定位的文内目录链接可以跳转。PDF 沿用分页版式，正文是图片，没有可搜索的文字层。默认仍然导出 PNG。需要在 PDF 末页注明制作工具时，加上 `--pdf-credit`。
 
-命令行还支持正文插图、作者副标题和末页落款。只渲染可信的本地文稿，详见[桌面使用说明](cli/README.md)。
+命令行还支持正文插图、作者副标题和末页落款。OB 导出或复制选段时会尝试加载嵌入的网络图片。命令行默认离线，加 `--remote-images` 可加载网络图片（需要 Node.js 20+）。只渲染可信文稿，详见[桌面使用说明](cli/README.md)。
 
 ## Obsidian
 

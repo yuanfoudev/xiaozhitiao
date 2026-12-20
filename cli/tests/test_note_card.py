@@ -73,8 +73,42 @@ class TestMarkdownParser(unittest.TestCase):
             self.assertEqual(config["author"], "稿件作者")
             self.assertEqual(config["title"], "开头")
             self.assertEqual(len(payload), 1)
-            with self.assertRaises(RenderError):
-                _prepare_assets_and_blocks(parse_markdown("![图](https://example.com/ref.jpg)"), opts, base)
+            with patch("yuanfou_note.renderer.subprocess.run") as request:
+                config, payload = _prepare_assets_and_blocks(
+                    parse_markdown("![图](https://example.com/ref.jpg?signature=secret)"),
+                    RenderOptions(avatar="none", remote_images=False), base)
+                request.assert_not_called()
+                self.assertEqual(config["remote"], {})
+                self.assertEqual(payload[0]["remote"], 0)
+                self.assertNotIn("secret", str(payload))
+
+    def test_remote_urls_only_from_visible_standalone_images(self):
+        from yuanfou_note.renderer import _prepare_assets_and_blocks
+        text = """---
+logo: ![](https://private.example.org/a)
+---
+~~~
+![](https://private.example.org/b)
+~~~
+<!--
+![](https://private.example.org/c)
+-->
+%%
+![](https://private.example.org/d)
+%%
+[link](https://private.example.org/e)
+https://private.example.org/f
+![](https://cdn.example.org/a(1)?s=x%2Fy)
+![again](https://cdn.example.org/a(1)?s=x%2Fy)
+"""
+        with tempfile.TemporaryDirectory() as td, patch("yuanfou_note.renderer.subprocess.run") as request:
+            request.return_value.stdout = "[null]"
+            config, payload = _prepare_assets_and_blocks(
+                parse_markdown(text), RenderOptions(avatar="none", remote_images=True), Path(td))
+            request.assert_called_once()
+            self.assertEqual(json.loads(request.call_args.kwargs["input"]), ["https://cdn.example.org/a(1)?s=x%2Fy"])
+            self.assertNotIn("s=x%2Fy", str(payload))
+            self.assertEqual([i["remote"] for i in payload if "remote" in i], [0, 0])
 
     def test_missing_egolite_writes_nothing(self):
         with tempfile.TemporaryDirectory() as td:

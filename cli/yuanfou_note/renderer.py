@@ -70,6 +70,7 @@ class RenderOptions:
     _debug_force_overflow: bool = False
     format: str = "png"
     pdf_credit: bool = False
+    remote_images: bool = False
 
 
 def parse_size(size_str: str) -> tuple[int, int]:
@@ -114,6 +115,29 @@ def _run_ego_lite(
     return cp
 
 
+def _remote_assets(payload: list, enabled: bool) -> dict:
+    # XZT-REMOTE-001: only explicit standalone images qualify. Strip all remote
+    # URLs before the job HTML or diagnostic traces are generated.
+    urls = {}
+    for item in payload:
+        if item["kind"] != "image" or not re.match(r"https?://", item["src"], re.I):
+            continue
+        url = item.pop("src")
+        if len(url) <= 16384 and (url in urls or len(urls) < 64):
+            item["remote"] = urls.setdefault(url, len(urls))
+        else:
+            item["remote"] = -1
+    if not urls or not enabled:
+        return {}
+    try:
+        proc = subprocess.run(["node", str(theme.ROOT / "cli/remote.cjs")],
+                              input=json.dumps(list(urls)), text=True, capture_output=True,
+                              timeout=35, check=True)
+        return dict(enumerate(json.loads(proc.stdout)))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {}
+
+
 def _prepare_assets_and_blocks(
     doc: Document,
     opts: RenderOptions,
@@ -151,9 +175,10 @@ def _prepare_assets_and_blocks(
         avatar_is_light = light is not None and avatar_src.resolve() == light.resolve()
 
     payload = blocks_to_payload(blocks)
+    remote = _remote_assets(payload, opts.remote_images)
     img_idx = 0
     for item in payload:
-        if item["kind"] == "image":
+        if item["kind"] == "image" and "remote" not in item:
             src = item["src"]
             if src.startswith(("http://", "https://", "data:")):
                 raise RenderError("正文图片请使用本地文件")
@@ -173,6 +198,7 @@ def _prepare_assets_and_blocks(
         "footer": footer,
         "avatar": avatar_rel,
         "avatar_light": avatar_is_light,
+        "remote": remote,
         "density": opts.density,
         "force_overflow": opts._debug_force_overflow,
     }
@@ -372,6 +398,10 @@ def render_markdown_text(
             "dpr": theme.compute_canvas_geometry(width, height)[2],
             "page_count": len(outputs), "size": f"{width}x{outputs[0]['height']}", "outputs": outputs,
         }
+        if rendered.get("skippedImages"):
+            result["skipped_images"] = rendered["skippedImages"]
+            result["warning"] = ("部分网络图片无法加载，已用占位符代替。请检查 Node.js、网络和图片权限。"
+                                 if opts.remote_images else "网络图片已用占位符代替。可用 --remote-images 允许本次加载。")
         if opts.format == "pdf":
             result.update(format="pdf", page_count=len(rendered["trace"]), bookmarks=rendered["bookmarks"],
                           internal_links=rendered["internal_links"], pdf_credit=opts.pdf_credit)
@@ -385,5 +415,7 @@ def render_markdown_text(
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         raise RenderError(str(exc)) from exc
     finally:
+        if opts.keep_tmp and opts.remote_images:
+            (work / "render.html").unlink(missing_ok=True)
         if not opts.keep_tmp:
             shutil.rmtree(work, ignore_errors=True)

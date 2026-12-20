@@ -151,7 +151,7 @@
         };
       }
       if (block.kind === 'image') {
-        const img = await image(block.src);
+        const img = block.bitmap || await image(block.src);
         const caption = labels(ctx,block.text,28,width);
         const h = caption.length ? 14 + caption.length*42 : 0;
         const room = paper.bottom-paper.top-h-(blocks.at(-1)===block && noteHeight ? noteHeight+36 : 0);
@@ -215,6 +215,25 @@
     const info = { name:config.author, subtitle:config.subtitle, family:base.family,
       avatar:config.avatar ? await image(config.avatar) : null };
     const paper = desktopPaper(config, info, long ? 1e9 : config.height/ratio);
+    // Decode once per URL and keep malformed downloads out of page layout.
+    let skippedImages=0;
+    const decoded=new Map();
+    for(const item of payload){
+      if(item.remote===undefined)continue;
+      const asset=config.remote[item.remote];
+      if(asset && !decoded.has(item.remote)){
+        decoded.set(item.remote,null);
+        try {
+          const img=await image(asset.src);
+          if(img.naturalWidth*img.naturalHeight===asset.pixels)decoded.set(item.remote,img);
+        } catch { /* Invalid image bytes leave a placeholder. */ }
+      }
+      item.bitmap=decoded.get(item.remote);
+      if(!item.bitmap){
+        skippedImages++;
+        Object.assign(item,{kind:'p',raw_text:'〔嵌入内容〕'});
+      }
+    }
     const blocks = window.DesktopBlocks.convert(config,payload);
     if (!blocks.length) throw Error('无可渲染内容');
     await extensions(ctx,blocks,paper,info,config);
@@ -278,7 +297,7 @@
       result.images=images;
     }
     const first = paper.start(info,blocks[0].kind==='title');
-    return {...result,metrics:{
+    return {...result,skippedImages,metrics:{
       innerContentH:paper.bottom-paper.top,firstHeaderH:first-paper.top,contHeaderH:0,footerH:blocks.at(-1).kind==='endnote'?blocks.at(-1).style.height:0
     }};
   };
