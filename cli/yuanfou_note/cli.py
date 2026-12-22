@@ -32,9 +32,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("input", help="输入 Markdown 文件路径")
     ap.add_argument(
         "--mode",
-        choices=["slice", "long"],
+        choices=["slice", "long", "cover"],
         default="slice",
-        help="slice=3:4 智能分页切片（默认，适配小红书）；long=单张自适应长图",
+        help="slice=3:4 智能分页切片（默认，适配小红书）；long=单张自适应长图；cover=多比例封面",
     )
     ap.add_argument(
         "--density",
@@ -47,6 +47,9 @@ def build_parser() -> argparse.ArgumentParser:
         default="1080x1440",
         help="目标像素尺寸（默认 1080x1440 小红书高清 3:4；可选 750x1000 或 1125x1500）",
     )
+    ap.add_argument("--covers", help="封面比例，逗号分隔，默认 1:1,3:4,2.35:1")
+    ap.add_argument("--cover-page", type=int, default=1, help="封面取自第几张分页图卡，默认第 1 张")
+    ap.add_argument("--cover-style", type=Path, help="可选的自定义封面样式 JSON")
     ap.add_argument("--format", choices=["png", "pdf"], default="png", help="默认 PNG，分页模式可选 PDF 合册")
     ap.add_argument("--pdf-credit", action="store_true", help="在 PDF 末页显示小纸条项目链接")
     ap.add_argument("--out-dir", default=DEFAULT_OUT_DIR, help="输出目录（默认 out，可由本机配置覆盖）")
@@ -73,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
 
     opts = RenderOptions(
         mode=args.mode,
+        covers=args.covers, cover_page=args.cover_page, cover_style=args.cover_style,
         format=args.format,
         pdf_credit=args.pdf_credit,
         density=args.density,

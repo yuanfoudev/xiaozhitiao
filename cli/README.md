@@ -19,6 +19,22 @@ python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --p
 
 桌面端一次渲染整篇文章，不受小红书单次发布张数限制。全部 PNG 通过完整性和尺寸检查后，程序才向输出目录交付。若长图超过单边 32767 像素或总计 1 亿像素，请改用默认分页模式。
 
+### 用一张切片生成多种比例的封面
+
+```sh
+python3 cli/render.py cli/examples/sample_short.md --mode cover --covers 1:1,3:4,16:9 --out-dir out --prefix letter
+```
+
+默认取分页的第 1 张。用 `--cover-page 2` 指定第 2 张。可选比例为 `1:1`、`3:4`、`4:3`、`9:16`、`16:9` 和 `2.35:1`，默认生成 `1:1,3:4,2.35:1`。每种比例只出一张 PNG，共用 `--size` 的宽度。原始宽高决定如何分页，封面高度按比例向上取整。文件名包含来源页和比例，例如 `letter_cover_01_16x9.png`。
+
+沿用当前 CLI 版式与署名。也可传 `--cover-style style.json` 指定样式，文件只需填写想调整的字段。可直接传 Obsidian 插件的设置 JSON，仅读取其中的 `custom` 样式，不会自动查找笔记库或读取作者资料作为署名。
+
+```json
+{"paper":"#F4EEE1","ink":"#17493A","font":"serif","fontSize":48,"lineHeight":1.6,"padding":88}
+```
+
+字体可用 `serif`、`sans`、`classic` 或 `pingfang`。样式仅应用于封面，不改变取页范围。某个比例放不下时会提示并停止整批输出，可去掉该比例或换一页。原有 `--remote-images` 规则仍然适用。
+
 ### PDF 合册
 
 ```sh

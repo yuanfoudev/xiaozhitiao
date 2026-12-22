@@ -54,7 +54,7 @@ class RenderError(RuntimeError):
 
 @dataclass
 class RenderOptions:
-    mode: str = "slice"  # slice | long
+    mode: str = "slice"  # slice | long | cover
     density: str = "compact"  # compact（小红书 3:4 舒适密度）| original（大字）
     size: str = "1080x1440"
     out_dir: Path = Path(DEFAULT_OUT_DIR)
@@ -71,6 +71,9 @@ class RenderOptions:
     format: str = "png"
     pdf_credit: bool = False
     remote_images: bool = False
+    covers: str | None = None
+    cover_page: int = 1
+    cover_style: Path | None = None
 
 
 def parse_size(size_str: str) -> tuple[int, int]:
@@ -83,6 +86,52 @@ def parse_size(size_str: str) -> tuple[int, int]:
     if w < 300 or h < 300:
         raise RenderError(f"尺寸过小：{w}x{h}（宽和高均须 >= 300）")
     return w, h
+
+
+# XZT-COVER-002: width is inherited from --size. The height component
+# governs the original pagination only, never the generated covers.
+COVER_RATIOS = {"1:1": (1, 1), "3:4": (3, 4), "4:3": (4, 3),
+                "9:16": (9, 16), "16:9": (16, 9), "2.35:1": (47, 20)}
+
+
+def _cover_ratios(opts: RenderOptions) -> list[str]:
+    if opts.mode != "cover":
+        if opts.covers is not None or opts.cover_page != 1 or opts.cover_style is not None:
+            raise RenderError("封面选项需要 --mode cover")
+        return []
+    if opts.cover_page < 1:
+        raise RenderError("封面源页从 1 开始")
+    raw = "1:1,3:4,2.35:1" if opts.covers is None else opts.covers
+    ratios = list(dict.fromkeys(r.strip() for r in raw.split(",")))
+    if any(r not in COVER_RATIOS for r in ratios):
+        raise RenderError("封面只支持比例：" + ", ".join(COVER_RATIOS))
+    width, height = parse_size(opts.size)
+    if width > 4096 or height > 32767:
+        raise RenderError("封面源尺寸过大")
+    return ratios
+
+
+def _cover_style(path: Path | None) -> dict | None:
+    if path is None:
+        return None
+    if not path.is_file() or path.stat().st_size > 1024 * 1024:
+        raise RenderError("请使用有效的封面样式 JSON 文件")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(data, dict):
+        data = data.get("custom", data)
+    keys = {"paper", "ink", "font", "fontSize", "lineHeight", "padding"}
+    if not isinstance(data, dict) or not keys.intersection(data):
+        raise RenderError("未找到自定义样式")
+    style = {k: v for k, v in data.items() if k in keys and v is not None}
+    for k in ("paper", "ink"):
+        if k in style and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(style[k])):
+            raise RenderError(f"请检查样式颜色 {k}")
+    if style.get("font", "serif") not in ("serif", "classic", "pingfang", "sans"):
+        raise RenderError("自定义字体无效")
+    for k, low, high in [("fontSize", 24, 72), ("lineHeight", 1.3, 2.6), ("padding", 48, 180)]:
+        if k in style and (type(style[k]) not in (float, int) or not low <= style[k] <= high):
+            raise RenderError(f"请检查样式参数 {k}")
+    return style
 
 
 def _ensure_ego_lite(ego_lite_path: str) -> None:
@@ -213,10 +262,11 @@ def _build_job(config: dict, payload: list) -> str:
             raise RenderError(f"共享字体不存在：{font}")
         faces.append(f'@font-face {{font-family:NoteSerif;font-weight:{weight};'
                      f'src:url("{font.as_uri()}") format("woff2");}}')
+    cover_scripts = ("src/covers.js",) if config.get("mode") == "cover" else ()
     pdf_scripts = ("src/pdf.js",) if config.get("pdf") else ()
     scripts = "".join(
         f'<script src="{(theme.ROOT / file).as_uri()}"></script>'
-        for file in ("src/themes.js", "src/layout.js", "src/engine.js", *pdf_scripts, "cli/blocks.js", "cli/desktop.js")
+        for file in ("src/themes.js", "src/layout.js", "src/engine.js", *pdf_scripts, *cover_scripts, "cli/blocks.js", "cli/desktop.js")
     )
     data = json.dumps([config, payload], ensure_ascii=False).replace("<", r"\u003c")
     return f"""<!doctype html>
@@ -282,6 +332,9 @@ def _validate_pages(result: dict, opts: RenderOptions) -> tuple[list, list]:
     if not isinstance(trace, list) or not isinstance(kinds, list) or len(images) != len(trace) or len(kinds) != len(images):
         raise RenderError("图卡与分页记录数量不一致")
     width, height = parse_size(opts.size)
+    ratios = _cover_ratios(opts)
+    if ratios and len(images) != len(ratios):
+        raise RenderError("封面与所选比例数量不一致")
     files, outputs = [], []
     for index, image in enumerate(images, 1):
         if not trace[index-1]:
@@ -297,9 +350,17 @@ def _validate_pages(result: dict, opts: RenderOptions) -> tuple[list, list]:
         if w != width or not h or (opts.mode == "slice" and h != height):
             raise RenderError(f"第 {index} 页尺寸异常：{w}x{h}")
         suffix = "long" if opts.mode == "long" else f"{index:02d}"
+        if ratios:
+            ratio = ratios[index-1]
+            x, y = COVER_RATIOS[ratio]
+            if h != (width*y + x-1)//x:
+                raise RenderError(f"{ratio} 封面高度异常")
+            suffix = f"cover_{opts.cover_page:02d}_{ratio.replace(':', 'x')}"
         name = f"{opts.prefix}_{suffix}.png"
         files.append((name, data))
         outputs.append({"page": index, "path": str(opts.out_dir / name), "width": w, "height": h})
+        if ratios:
+            outputs[-1].update(ratio=ratio, source_page=opts.cover_page)
     return files, outputs
 
 
@@ -376,15 +437,19 @@ def render_markdown_text(
         raise RenderError("仅支持 PNG 和 PDF，--pdf-credit 仅用于 PDF")
     if opts.format == "pdf" and opts.mode != "slice":
         raise RenderError("PDF 仅支持分页模式 --mode slice")
-    if opts.mode not in ("slice", "long") or opts.density not in ("compact", "original"):
+    if opts.mode not in ("slice", "long", "cover") or opts.density not in ("compact", "original"):
         raise RenderError("不支持的模式或密度")
     if not opts.prefix or Path(opts.prefix).name != opts.prefix:
         raise RenderError("输出前缀只能是文件名")
     width, height = parse_size(opts.size)
+    ratios = _cover_ratios(opts)
     doc = parse_markdown(raw_markdown, base_dir=base_dir, pdf=opts.format == "pdf")
     work = Path(tempfile.mkdtemp(prefix="xiaozhitiao_"))
     try:
+        style = _cover_style(opts.cover_style)
         config, payload = _prepare_assets_and_blocks(doc, opts, work)
+        if ratios:
+            config.update(covers=ratios, coverPage=opts.cover_page, coverStyle=style)
         config.update(width=width, height=height, mode=opts.mode, framed=theme.framed, original=theme.original)
         job = work / "render.html"
         job.write_text(_build_job(config, payload), encoding="utf-8")
@@ -398,6 +463,9 @@ def render_markdown_text(
             "dpr": theme.compute_canvas_geometry(width, height)[2],
             "page_count": len(outputs), "size": f"{width}x{outputs[0]['height']}", "outputs": outputs,
         }
+        if ratios:
+            result.pop("size")
+            result.update(width=width, covers=ratios, source_page=opts.cover_page)
         if rendered.get("skippedImages"):
             result["skipped_images"] = rendered["skippedImages"]
             result["warning"] = ("部分网络图片无法加载，已用占位符代替。请检查 Node.js、网络和图片权限。"

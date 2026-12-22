@@ -40,16 +40,26 @@
     const extra = (info.subtitle ? 52 : 0) + (stacked ? 104 : 0);
     paper.start = (author, title) => base.start(author, title) + extra;
     paper.header = function(c, author, lines, index) {
-      if (config.framed) {
-        base.header.call(this,c,stacked ? { ...author, name:'' } : author,lines,index);
+      if (this.customCover) {
+        c.fillStyle=this.palette.paper;
+        c.fillRect(0,0,1080,this.pageHeight);
+      } else if (config.framed) {
+        base.header.call(this,c,stacked || this.coverScale ? { ...author, name:'' } : author,lines,index);
       } else {
         c.fillStyle = this.palette.paper;
         c.fillRect(0,0,1080,this.pageHeight);
         c.fillStyle = this.palette.bar;
         c.fillRect(this.x,45,1080-2*this.x,9);
-        if (!index && !stacked) base.credit(c,author,this.x,135,40,this.palette.ink);
       }
       if (index) return;
+      if(this.coverScale){
+        const k=this.coverScale;
+        c.save();
+        c.translate(this.x*(1-k),this.customCover?0:54*(1-k));
+        c.scale(k,k);
+      }
+      if(!stacked && (!config.framed || this.coverScale))
+        base.credit(c,author,this.x,135,40,this.palette.ink);
       if (stacked) {
         c.save();
         if (author.avatar) {
@@ -67,6 +77,7 @@
         const x = !stacked && author.avatar && author.name ? 202 : this.x;
         c.fillText(author.subtitle,x,stacked ? 298 : (author.name ? 199 : 104),1080-this.x-x);
       }
+      if(this.coverScale)c.restore();
     };
     return paper;
   }
@@ -207,6 +218,52 @@
     return parts.join('')+btoa(tail);
   }
 
+  // Only cover drawing uses the optional style. Paginate the original
+  // document first so --cover-page still refers to the user's slice.
+  function renderCovers(canvas,model,paper,info,config,skippedImages) {
+    const covers=window.CardCovers;
+    const page=model.pages[config.coverPage-1];
+    if(!page)throw Error('源切片不存在，共 '+model.pages.length+' 页');
+    const theme={...paper},styles={...model.styles};
+    const custom=config.coverStyle;
+    if(custom){
+      const ink=custom.ink||paper.palette.ink;
+      theme.palette={paper:custom.paper||paper.palette.paper,ink,muted:ink,quote:ink+'0d',bar:ink+'66'};
+      theme.x=theme.top=custom.padding??paper.x;
+      info={...info,family:({classic:'Georgia, "PingFang SC", sans-serif',
+        pingfang:'"PingFang SC", sans-serif',sans:'system-ui, sans-serif'})[custom.font]||info.family};
+      const factor=custom.fontSize ? custom.fontSize/styles.body.size : 1;
+      for(const [key,s] of Object.entries(styles)){
+        const size=s.size*factor;
+        styles[key]={...s,size,height:custom.lineHeight?size*custom.lineHeight:s.height*factor};
+      }
+      theme.customCover=true;
+    }
+    const top=Math.max(theme.top,paper.start(info,page[0].kind==='title'));
+    theme.header=function(c,author,lines,index){
+      this.coverScale=Math.min(1,this.pageHeight/800);
+      paper.header.call(this,c,author,lines,index);
+    };
+    const parts=covers.slice(page,model.styles);
+    if(custom)for(const part of parts)if(part.block?.spans)inline(part.block,info.family);
+    const batch=covers.compose(canvas,parts,{
+      width:config.width,selected:config.covers,layout,engine,info,theme,styles,sourceX:paper.x,
+      margins(h){
+        const k=Math.min(1,h/800);
+        return {top:top*k+(custom?0:54*(1-k)),bottom:Math.max(custom?28:48,theme.top*k)};
+      },
+      overflow:r=>Error(r+' 封面内容过多，请取消该比例或选择更短的切片')
+    });
+    const images=[],trace=[],page_last_kinds=[];
+    for(const [i,plan] of batch.plans.entries()){
+      batch.draw(i);
+      images.push(canvas.toDataURL('image/png'));
+      trace.push(plan.lines.map(({text,y,kind,first,rule})=>({text,y,kind,first,rule})));
+      page_last_kinds.push(plan.lines.at(-1).kind);
+    }
+    return {images,trace,page_last_kinds,skippedImages};
+  }
+
   // XZT-CLI-001 Validate every page before returning any files to Python.
   window.renderDesktop = async function(config, payload) {
     const canvas = document.createElement('canvas');
@@ -241,7 +298,9 @@
     info.alignTop = long || config.density==='original' || blocks.some(b=>b.style);
     // The published layout engine needs an explicit fixed size for unbounded long canvases.
     const size = info.alignTop || config.pdf ? 'fixed' : 'auto';
-    const model = engine.fit(ctx,blocks,paper,info,size,layout);
+    const cover=config.mode==='cover';
+    const model = engine.fit(ctx,cover?window.CardCovers.track(blocks):blocks,paper,info,size,layout);
+    if(cover)return renderCovers(canvas,model,paper,info,config,skippedImages);
     const {pages,styles} = model;
     if (!pages.length || (long && pages.length !== 1)) throw Error('页数异常');
     if (config.force_overflow) pages[0].at(-1).y = paper.bottom + 1;
