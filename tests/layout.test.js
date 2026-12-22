@@ -38,7 +38,9 @@ test('发布上限为 18 张，标题按码点截断', () => {
   const title = '甲'.repeat(19) + '😀尾';
   assert.equal(publication(title, 18).count, 18);
   const plan = publication(title, 19);
-  assert.equal(plan.count, 18);
+  assert.equal(plan.count, 19);
+  assert.equal(plan.canPublish, false);
+  assert.equal(publication(title, 18).canPublish, true);
   assert.equal(plan.title, title.slice(0,-1));
 });
 test('单换行保留行序，空行增加段间距', () => {
@@ -89,7 +91,7 @@ test('未填昵称时不画页头，首行回到上边距', () => {
     theme.header(ctx,info,lines,0);
   }
 });
-test('五种风格按可排区居中短文、放大中篇，多页保持原排版', () => {
+test('五种风格默认中号，短文居中且不放大，多页保持原排版', () => {
   const { fit } = require('../src/layout');
   const measure = (text, style) => length(text)*style.size;
   for (const theme of Object.values(require('../src/themes'))) {
@@ -97,12 +99,12 @@ test('五种风格按可排区居中短文、放大中篇，多页保持原排�
     const top = theme.start ? theme.start(info,false) : theme.top;
     const render = text => fit(parse(text).blocks,measure,theme,info);
     const short = render('今天有风。');
-    assert.equal(short.scale,1.4);
+    assert.equal(short.scale,1);
     assert.equal(short.pages[0][0].y + short.styles.body.height/2,(top+theme.bottom)/2);
     const medium = render('甲'.repeat(138));
-    assert.ok(medium.scale > 1 && medium.scale <= 1.4);
+    assert.equal(medium.scale,1);
     assert.equal(medium.pages.length,1);
-    assert.ok(medium.pages[0].at(-1).y + medium.styles.body.height <= top+(theme.bottom-top)*0.85);
+    assert.ok(medium.pages[0].at(-1).y + medium.styles.body.height <= theme.bottom);
     for (const [kind,base] of Object.entries(theme.styles)) {
       assert.equal(medium.styles[kind].size, base.size*medium.scale);
       assert.equal(medium.styles[kind].height, base.height*medium.scale);
@@ -112,6 +114,25 @@ test('五种风格按可排区居中短文、放大中篇，多页保持原排�
     assert.equal(long.scale,1);
     assert.ok(long.pages.length > 1);
     assert.deepEqual(long.pages,paginate(parse(text).blocks,measure,theme,info));
+  }
+});
+
+test('五个主题小中大比例固定，分页保持全文', () => {
+  const { fit } = require('../src/layout');
+  const measure = (s, style) => Array.from(s).length * style.size;
+  for (const theme of Object.values(require('../src/themes'))) {
+    for (const text of ['短句', '河边散步'.repeat(260)]) {
+      const { blocks } = parse(text);
+      const run = mode => fit(blocks, measure, theme, {}, mode);
+      const small = run('small'), large = run('large');
+      assert.ok(small.styles.body.size < theme.styles.body.size);
+      assert.ok(large.styles.body.size > theme.styles.body.size);
+      assert.ok(small.pages.length <= large.pages.length);
+      assert.deepEqual([small.scale,run('medium').scale,large.scale],[0.85,1,1.25]);
+      for (const result of [small, run('medium'), large]) {
+        assert.equal(result.pages.flat().map(line => line.text).join(''), text);
+      }
+    }
   }
 });
 

@@ -72,7 +72,10 @@ async function open(file) {
   await until('location.href === ' + JSON.stringify(url) + ' && document.readyState === "complete"');
 }
 const size = (width, height) => command('Emulation.setDeviceMetricsOverride', { width, height, mobile: true, deviceScaleFactor: 1 });
-const click = id => evaluate('document.getElementById("' + id + '").click()');
+async function click(id) {
+  await evaluate('document.getElementById("' + id + '").click()');
+  if (id==='back') await until('result.hidden && !editor.hidden && !generate.disabled');
+}
 const fill = text => evaluate('document.querySelector("textarea").value = ' + JSON.stringify(text) + ';document.querySelector("textarea").dispatchEvent(new Event("input"))');
 try {
   const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
@@ -127,7 +130,123 @@ try {
     await wait(700);
     console.log(await evaluate('({left:document.getElementById("viewport").scrollLeft,width:document.getElementById("viewport").scrollWidth,page:count.textContent})'));
   }
+  async function checkPager() {
+    const left = () => evaluate('document.getElementById("viewport").scrollLeft');
+    async function check(x) {
+      await wait(370);
+      assert.equal(await left(), x, 'pager should settle at ' + x);
+    }
+    async function drag(dx, steps, interval) {
+      const start = dx > 0 ? 270 : 95;
+      for (let i=0; i<=steps; i++) {
+        await command('Input.dispatchTouchEvent', {
+          type:i ? 'touchMove' : 'touchStart',
+          touchPoints:[{x:start-dx*i/steps, y:320+i}]
+        });
+        if (i<steps) await wait(interval);
+      }
+      await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }
+    await drag(100,10,38);
+    await check(390);
+    await drag(-55,3,16);
+    await check(0);
+    await drag(40,8,43);
+    await check(0);
+    await click('readerToggle');
+    await wait(210);
+    await drag(100,8,40);
+    await check(390);
+    assert.ok(await evaluate('!readerPanel.hidden'));
+    await command('Input.dispatchMouseEvent',{type:'mousePressed',x:80,y:310,button:'left',clickCount:1,buttons:1});
+    for (let i=1; i<=8; i++) await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:80+i*22,y:310,button:'left',buttons:1});
+    await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:256,y:310,button:'left',clickCount:1});
+    await check(0);
+    assert.ok(await evaluate('!readerPanel.hidden'));
+    for (let i=0; i<5; i++) await command('Input.dispatchMouseEvent',{type:'mouseWheel',x:200,y:310,deltaX:25,deltaY:0});
+    await check(390);
+    assert.ok(await evaluate('!readerPanel.hidden'));
+    await click('viewport');
+    assert.ok(await evaluate('readerPanel.hidden'));
+    await drag(-120,8,30);
+    await check(0);
+    console.log('Touch, mouse, wheel and panel swipe PASS');
+  }
   const summaries = {};
+  // XZT-EDIT-001: use one textarea, including with a reduced keyboard viewport.
+  await size(320,568);
+  await fill('在河边停一会儿。\n'.repeat(65));
+  await evaluate('source.scrollTop=source.scrollHeight-source.clientHeight-100;window.nearEnd=source.scrollTop');
+  await click('expandText');
+  await wait(270);
+  await click('finishText');
+  await wait(270);
+  assert.ok(await evaluate('Math.abs(source.scrollTop-nearEnd)<=1'));
+  await click('expandText');
+  await wait(250);
+  await evaluate('source.scrollTop=560');
+  await wait(100);
+  await evaluate('source.scrollTop=source.scrollHeight');
+  await wait(120);
+  await click('finishText');
+  await wait(250);
+  assert.ok(await evaluate('source.scrollHeight-source.clientHeight-source.scrollTop<=2'));
+  await fill(body.repeat(3));
+  await evaluate('window.originalSource=source;source.setSelectionRange(300,304);source.scrollTop=240');
+  await until('Number(getComputedStyle(scrollThumb).opacity)>0 && scrollThumb.offsetWidth===3');
+  await wait(1100);
+  assert.equal(await evaluate('getComputedStyle(scrollThumb).opacity'),'0');
+  await click('expandText');
+  assert.ok(await evaluate('composer.getAnimations().some(a=>a.effect.getTiming().duration===220)'));
+  assert.ok(await evaluate('source===originalSource && document.activeElement===source && source.selectionStart===300 && source.selectionEnd===304 && source.scrollTop===240'));
+  await size(320,300);
+  await until('composer.getBoundingClientRect().height<=301');
+  await evaluate('source.setRangeText("改写",300,304,"end");source.dispatchEvent(new Event("input"));source.scrollTop=350');
+  await click('finishText');
+  assert.ok(await evaluate('composer.getAnimations().some(a=>a.effect.getTiming().duration===220)'));
+  await size(320,568);
+  await wait(160);
+  assert.ok(await evaluate('source.value.slice(300,302)==="改写" && source.selectionEnd===302 && source.scrollTop===350 && finishText.hidden'));
+  await evaluate('source.setSelectionRange(source.value.length-2,source.value.length);source.scrollTop=source.scrollHeight');
+  await click('expandText');
+  await size(320,295);
+  await until('composer.offsetHeight<=296');
+  const bottomPinned = 'source.scrollHeight-source.scrollTop-source.clientHeight<=2';
+  assert.ok(await evaluate(bottomPinned));
+  await evaluate('source.setRangeText("末",source.value.length-2,source.value.length,"end")');
+  await size(320,568);
+  await until('composer.offsetHeight>=565');
+  await click('finishText');
+  assert.ok(await evaluate(bottomPinned+' && source.value.endsWith("末")'));
+  await size(390,844);
+  await fill('在河边停一会儿。\n'.repeat(18));
+  await evaluate('source.setSelectionRange(source.value.length-2,source.value.length);source.scrollTop=source.scrollHeight;window.lineWidth=source.clientWidth');
+  await click('expandText');
+  await until('source.clientWidth===lineWidth && source.scrollHeight===source.clientHeight');
+  await click('finishText');
+  assert.ok(await evaluate(bottomPinned+' && source.scrollTop>0'));
+  await fill(body);
+  await click('generate');
+  await until('result.getAnimations().some(a=>a.effect.getTiming().duration===280)');
+  await until('!result.hidden && !save.disabled');
+  assert.ok(await evaluate('!previewThemes.offsetHeight && !fontSizes.offsetHeight'));
+  await click('readerToggle');
+  assert.ok(await evaluate('previewThemes.offsetHeight && fontSizes.offsetHeight && !outputActions.offsetHeight && [...themes.children].every((b,i)=>b.innerHTML===previewThemes.children[i].innerHTML)'));
+  assert.ok(await evaluate('document.getElementById("size-medium").getAttribute("aria-pressed")==="true" && fontSizes.children.length===3'));
+  await click('size-small');
+  await until('!save.disabled');
+  await evaluate('previewThemes.lastChild.click()');
+  await until('!save.disabled && previewThemes.lastChild.getAttribute("aria-pressed")==="true"');
+  await click('size-medium');
+  await until('!save.disabled && previewThemes.lastChild.getAttribute("aria-pressed")==="true" && document.getElementById("size-medium").getAttribute("aria-pressed")==="true"');
+  assert.ok(await evaluate('!readerPanel.hidden && outputActions.hidden'));
+  await click('viewport');
+  assert.ok(await evaluate('!previewThemes.offsetHeight && !fontSizes.offsetHeight'));
+  await evaluate('back.click()');
+  await until('result.getAnimations().some(a=>a.effect.getTiming().duration===240)');
+  await until('result.hidden && !editor.hidden');
+  assert.equal(await evaluate('source.value'),body);
+  console.log('Scroll thumb, edit, forward and back motion PASS');
   await evaluate('localStorage.clear()');
   await open('dev/index.dev.html');
   await fill('给未来的自己写一张纸条。\n\n记下今天路过的小巷，\n窗边的光，还有刚读完的那本书。\n下次翻到这一页，会想起什么？');
@@ -210,6 +329,7 @@ try {
       })()`);
       assert.ok(evidence.every(x=>x.matchesFile && x.differsFromFallback));
       console.log(evidence);
+      await checkPager();
       await swipe(100,300);
 
       assert.ok(await evaluate('dots.children.length===track.children.length && dots.children[0].className==="current" && count.textContent==="第 1 页，共 "+track.children.length+" 页"'));
@@ -226,6 +346,8 @@ try {
       await evaluate('document.getElementById("viewport").scrollLeft=9999');
       await until('dots.lastChild.className==="current"');
       assert.equal(await evaluate('track.lastChild.getBoundingClientRect().left'),10);
+      await swipe(268,160);
+      assert.ok(await evaluate('track.lastChild.getBoundingClientRect().left===10 && !document.getElementById("viewport").style.transform'));
       await size(390,480);
       await until('track.lastChild.getBoundingClientRect().height<=document.getElementById("viewport").clientHeight');
       assert.ok(await evaluate('document.getElementById("viewport").scrollHeight===document.getElementById("viewport").clientHeight'));
@@ -299,7 +421,7 @@ print(renderer.render_markdown_file(Path('fixtures/sample_long.md'), opts)['page
     const font = await evaluate('drawFonts.find(([t])=>t!=="河边小记")[1]');
     const size = Number(font.match(/([0-9.]+)px/)[1]);
     console.log(name,size);
-    assert.ok(name==='short' ? size===61.6 : size>44 && size<=61.6);
+    assert.equal(size,44);
     await click('save');
     await until('!save.disabled');
     const data = await evaluate('mock.files[mock.saves[mock.saves.length-1].filePath]');
@@ -337,9 +459,86 @@ print(renderer.render_markdown_file(Path('fixtures/sample_long.md'), opts)['page
   await click('generate');
   await until('!result.hidden && !save.disabled');
   assert.equal(await evaluate('document.documentElement.scrollWidth'),320);
+  assert.ok(await evaluate('track.children.length>18 && post.disabled && !save.disabled'));
   await click('post');
-  await until('mock.notes.length === 1');
-  assert.equal(await evaluate('mock.notes[0].mediaInfo.image_resources.length'),18);
+  assert.equal(await evaluate('mock.notes.length'),0);
+  // XZT-POST-018: no partial handoff, even after a successful local save.
+  await open('dev/index.dev.html');
+  for (const target of [18,19]) {
+    const article = await evaluate(`(()=>{
+      let text='';
+      for (let n=0;n<600;n++){
+        text+='散步日记\\n';
+        const {blocks}=CardLayout.parse(text);
+        if(CardLayout.fit(blocks,()=>100,CardThemes.yuanfou,{}).pages.length===${target}) return text;
+      }
+      throw Error('failed to construct boundary fixture');
+    })()`);
+    await fill(article);
+    await click('generate');
+    await until('!result.hidden && !save.disabled');
+    assert.equal(await evaluate('track.children.length'),target);
+    if (target===18) {
+      await click('post');
+      await until('mock.notes.length===1 && !post.disabled');
+      assert.equal(await evaluate('mock.notes[0].mediaInfo.image_resources.length'),18);
+      await click('back');
+    } else {
+      assert.ok(await evaluate('post.disabled && limitHint.offsetHeight>0 && limitHint.textContent.includes("19")'));
+      await click('post');
+      await click('save');
+      await until('!save.disabled');
+      assert.ok(await evaluate('post.disabled && mock.notes.length===1 && mock.saves.length===19'));
+      if (await evaluate('!rewardSheet.inert')) await click('rewardLater');
+      await click('readerToggle');
+      await click('size-small');
+      await until('!post.disabled && !save.disabled && track.children.length<=18');
+      assert.ok(await evaluate('!limitHint.offsetHeight'));
+    }
+  }
+  // XZT-PREVIEW-001: burst changes, rollback, and exact PNG handoff.
+  await open('dev/index.dev.html');
+  await fill(body);
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  assert.ok(await evaluate(`(()=>{
+    const choose=id=>document.querySelector('#previewThemes [data-style='+id+']').click();
+    readerToggle.click();choose('memo');
+    document.getElementById('size-small').click();
+    choose('easy');
+    document.getElementById('size-large').click();
+    return save.disabled && post.disabled;
+  })()`));
+  const selected = 'document.querySelector("#previewThemes [data-style=easy]").getAttribute("aria-pressed")==="true" && document.getElementById("size-large").getAttribute("aria-pressed")==="true"';
+  await until('!save.disabled && '+selected);
+  await shot('preview_large');
+  await evaluate(`window.beforeImages=Array.from(track.children,img=>img.src);
+    window.originalBlob=HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob=function(){window.failedRender=true;throw Error("injected")}`);
+  await click('size-medium');
+  await until('window.failedRender && !save.disabled');
+  await evaluate('HTMLCanvasElement.prototype.toBlob=window.originalBlob');
+  assert.ok(await evaluate(selected+' && !post.disabled && JSON.stringify(beforeImages)===JSON.stringify(Array.from(track.children,img=>img.src))'));
+  await click('viewport');
+  await click('post');
+  await until('mock.notes.length===1 && !post.disabled');
+  assert.ok(await evaluate(`(async()=>{
+    const images=mock.notes[0].mediaInfo.image_resources;
+    if(images.length!==track.children.length) return false;
+    for(const [i,img] of Array.from(track.children).entries()){
+      const data=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=reject;
+        fetch(img.src).then(r=>r.blob()).then(b=>reader.readAsDataURL(b)).catch(reject);
+      });
+      if(data!==mock.files[images[i].url]) return false;
+    }
+    return true;
+  })()`));
+  await click('readerToggle');
+  await click('size-medium');
+  await until('!save.disabled && document.getElementById("size-medium").getAttribute("aria-pressed")==="true"');
   await open('dev/index.dev.html');
   await fill(body);
   await evaluate('document.fonts.load=()=>new Promise(()=>{});window.started=performance.now()');

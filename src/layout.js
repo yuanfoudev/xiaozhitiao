@@ -127,7 +127,7 @@
       const next = blocks[index+1], prev = blocks[index-1];
       const rule = block.rule && theme.paperNote;
       let gap = block.continuation ? 0 : style.gap;
-      if (prev && prev.kind === 'title') gap = theme === themes.easy ? 88 : 40;
+      if (prev && prev.kind === 'title') gap = theme.titleGap || 40;
       if (rule) gap += 50;
       let keep = style.height + 2*pad;
       if ((block.kind === 'heading' || block.kind === 'subheading') && next) {
@@ -137,8 +137,15 @@
       const endNote = next && next.kind === 'endnote';
       const reserve = endNote ? styleFor(next).gap + styleFor(next).height : 0;
       if (endNote && keep + reserve > bottom - top) throw Error('落款与末行高度溢出');
+      // An optional leading decoration travels with the first row. It
+      // replaces the paragraph gap and counts even on a brand new page.
+      const leading=block.leading;
+      if(leading)gap=leading.height;
       if (page.length && y + gap + Math.min(keep + reserve,bottom-top) > bottom) advance();
-      if (page.length) y += gap;
+      if(leading) {
+        page.push({kind:'body',y,style:leading,paint:leading.paint});
+        y+=gap;
+      } else if (page.length) y += gap;
       let start = 0, consumed = 0, cursor = 0;
       const naturalBreak = theme.paperNote && block.kind === 'body' && !block.spans;
       while (start < lines.length) {
@@ -213,7 +220,8 @@
   function publication(title, count) {
     return {
       title: shortTitle(title),
-      count: Math.min(count, 18)
+      // XZT-POST-018 Keep the full set for saving, even above the post limit.
+      count, canPublish: count >= 1 && count <= 18
     };
   }
   function scaledStyles(theme, scale) {
@@ -224,29 +232,22 @@
     }
     return styles;
   }
-  function fit(blocks, measure, theme = themes.yuanfou, info = {}, size = 'auto') {
-    const pages = paginate(blocks, measure, theme, info);
-    const original = { pages, styles: theme.styles, scale: 1 };
-    if (pages.length !== 1 || size === 'fixed') return original;
-    const top = theme.start ? theme.start(info, blocks[0].kind === 'title') : theme.top;
-    // XZT-SIGNATURE-001 无昵称使用未署名底边。
-    const bottom = info.name ? theme.bottom : theme.unsignedBottom || theme.bottom;
-    const available = bottom - top;
-    for (let percent = 140; percent > 100; percent -= 2) {
-      const scale = percent / 100;
-      const styles = scaledStyles(theme, scale);
-      const candidate = paginate(blocks, measure, theme, info, styles);
-      if (candidate.length !== 1) continue;
-      const lines = candidate[0], last = lines[lines.length - 1];
-      const style = styles[last.kind];
+  // XZT-SIZE-001 The chosen size never depends on the text length.
+  function fit(blocks, measure, theme = themes.yuanfou, info = {}, size = 'medium') {
+    const scale = size === 'small' ? 0.85 : size === 'large' ? 1.25 : 1;
+    const styles = scale === 1 ? theme.styles : scaledStyles(theme, scale);
+    const pages = paginate(blocks, measure, theme, info, styles);
+    if (pages.length === 1 && !info.alignTop) {
+      const top = theme.start ? theme.start(info, blocks[0].kind === 'title') : theme.top;
+      const bottom = info.name ? theme.bottom : theme.unsignedBottom || theme.bottom;
+      const lines = pages[0], last = lines[lines.length - 1];
+      const style = last.style || styles[last.kind];
       const height = last.y + style.height + (style.pad || 0) - top;
-      if (height > available * 0.85) continue;
-      if (percent === 140 && height < available * 0.6) {
-        for (const line of lines) line.y += (available - height) / 2;
+      if (height < (bottom-top)*0.43) {
+        for (const line of lines) line.y += (bottom-top-height) / 2;
       }
-      return { pages: candidate, styles, scale };
     }
-    return original;
+    return { pages, styles, scale };
   }
   const api = { fit, parse, wrap, paginate, publication, styles, bottom };
   if (typeof module !== 'undefined') module.exports = api;

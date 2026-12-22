@@ -8,26 +8,45 @@
   <script defer src="./themes.js"></script>
   <script defer src="./layout.js"></script>
   <script defer src="./engine.js"></script>
+  <script defer src="./controls.js"></script>
+  <script defer src="./pager.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
+  <div id="editSurface" aria-hidden="true"></div>
   <main>
     <section id="editor">
       <header>
+        <button type="button" id="crane" aria-label="让纸鹤扇扇翅膀">
         <svg class="mark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36" fill="#f6f3ed" stroke="#913e2d" stroke-width="1.55" stroke-linejoin="round">
-          <path d="M16 23 14 3 29 19Z" fill="#ead6c8"/>
+          <path class="wing-back" d="M16 23 14 3 29 19Z" fill="#ead6c8"/>
           <path d="M24 24 46 8 33 27 24 32Z" fill="#f4e5da"/>
           <path d="M24 32 46 8 33 27Z" fill="#d1ab95"/>
           <path d="M24 32 13 24 8 13 2 14 9 9 19 20Z"/>
           <path d="M9 9 13 24 24 32Z" fill="#d1ab95"/>
+          <g class="wing-front">
           <path d="M13 24 37 3 24 32Z" fill="#fffaf2"/>
           <path d="M13 24 26 20 24 32Z" fill="#ead6c8"/>
+          </g>
         </svg>
+        </button>
         <h1>小纸条</h1>
       </header>
-      <textarea id="source" aria-label="文章内容" placeholder="请输入文章内容"></textarea>
+      <div id="composer">
+        <textarea id="source" aria-label="文章内容" placeholder="粘贴或输入文字…" aria-describedby="wordCount"></textarea>
+        <span id="scrollThumb" aria-hidden="true"></span>
+        <div class="edit-tools">
+          <span id="wordCount">0 字</span>
+          <button type="button" id="expandText" class="link" aria-label="放大编辑" aria-controls="source" aria-expanded="false">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/>
+            </svg>
+          </button>
+          <button type="button" id="finishText" class="link" hidden>完成</button>
+        </div>
+      </div>
       <h2>风格</h2>
-      <div id="themes" role="group" aria-label="风格"></div>
+      <div id="themes" class="swatches" role="group" aria-label="风格"></div>
       <div class="author-head">
         <h2>作者信息</h2>
         <input id="authorToggle" class="switch" type="checkbox" role="switch" aria-label="显示作者信息">
@@ -49,14 +68,36 @@
             <path d="M15 4l-8 8 8 8"/>
           </svg>
         </button>
+        <h2 class="preview-title">预览</h2>
         <!-- XZT-REWARD-001 关注仅提示容器常驻入口，不接关注弹窗。 -->
         <span class="follow-tip"><b>♥</b> 点右上角 <b>···</b> 关注作者</span>
+        <span id="pageLabel" hidden aria-hidden="true"></span>
         <span id="count" aria-live="polite" aria-atomic="true"></span>
       </header>
       <div id="viewport" aria-label="左右滑动翻页"><div id="track"></div></div>
       <div id="dots" aria-hidden="true"></div>
       <footer>
-        <div class="row">
+        <p id="reflowHint" role="status"></p>
+        <p id="limitHint" role="status"></p>
+        <section id="readerPanel" aria-label="排版设置" hidden>
+          <button id="panelGrip" type="button" aria-label="收起排版设置"></button>
+          <div class="reader-row">
+            <span class="size-caption">字号</span>
+            <div id="fontSizes" role="group" aria-label="字号">
+              <button id="size-small" type="button" aria-pressed="false">小</button>
+              <button id="size-medium" type="button" aria-pressed="true">中</button>
+              <button id="size-large" type="button" aria-pressed="false">大</button>
+            </div>
+          </div>
+          <div id="previewThemes" class="swatches" role="group" aria-label="切换风格"></div>
+        </section>
+        <div id="outputActions" class="row">
+          <button id="readerToggle" aria-label="排版设置" aria-controls="readerPanel" aria-expanded="false" type="button">
+            <svg aria-hidden="true" viewBox="0 0 24 22" width="24" height="22" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65">
+              <path d="M2 13 6.8 2h1L12.5 13M4 9h6.5M15.5 4H22m-6.5 5H22M2 18h20"/>
+            </svg>
+            <span>排版</span>
+          </button>
           <button id="save" class="light" disabled>保存到相册</button>
           <button id="post" disabled>去发笔记</button>
         </div>

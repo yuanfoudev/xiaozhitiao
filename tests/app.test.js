@@ -37,7 +37,7 @@ function setup(context = {}) {
   for (const key of ['parse','fit']) {
     CardLayout[key] = (...args) => { calls.push(key); return layout[key](...args); };
   }
-  const window = { CardThemes, CardLayout, CardEngine: require('../src/engine'), addEventListener() {}, scrollTo() {} };
+  const window = { CardThemes, CardLayout, CardEngine: require('../src/engine'), CardControls: require('../src/controls'), CardPager: require('../src/pager'), addEventListener() {}, scrollTo() {} };
   runInNewContext(readFileSync(require.resolve('../src/app'), 'utf8'), {
     window, document, console, Image: element, setTimeout, clearTimeout,
     requestAnimationFrame: fn => fn(), cancelAnimationFrame() {}
@@ -78,4 +78,32 @@ test('引用在每页按块绘制右侧两处圆角，保留连续文字和左�
   assert.ok(corners.every(c => c[4] === 12));
   assert.equal(bars.length, count + 1);
   assert.equal(text.join(''), '短句' + quote);
+});
+
+test('首页和预览共用五套缩略图，Aa 同屏显示风格与三档字号，重新生成时收起', async () => {
+  const { ids } = setup();
+  const icons = group => group.children.map(b => [b.firstChild.className,b.firstChild.children.length]);
+  assert.deepEqual(icons(ids.previewThemes), icons(ids.themes));
+  ids.source.value = '小纸条 🌱';
+  ids.source.input();
+  assert.equal(ids.wordCount.textContent, '4 字');
+  await ids.generate.click();
+  assert.ok(ids.readerPanel.hidden && !ids.outputActions.hidden);
+  assert.equal(ids['size-medium']['aria-pressed'],'true');
+  ids.readerToggle.click();
+  assert.ok(!ids.readerPanel.hidden && ids.outputActions.hidden);
+  assert.equal(ids.readerToggle['aria-expanded'], 'true');
+  for (const key of ['small','medium','large']) {
+    await ids['size-'+key].click();
+    assert.equal(ids['size-'+key]['aria-pressed'],'true');
+  }
+  await ids['size-medium'].click();
+  assert.equal(ids['size-medium']['aria-pressed'],'true');
+  assert.equal(ids['size-large']['aria-pressed'],'false');
+  ids.viewport.click();
+  assert.ok(ids.readerPanel.hidden && !ids.outputActions.hidden);
+  ids.readerToggle.click();
+  ids.back.click();
+  await ids.generate.click();
+  assert.ok(ids.readerPanel.hidden && !ids.outputActions.hidden);
 });

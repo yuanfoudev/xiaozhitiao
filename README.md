@@ -10,7 +10,7 @@ Turn text into image cards on your phone. On the desktop, use the macOS CLI or t
 
 ## Mobile
 
-Open 小纸条 in Xiaohongshu, paste your text and pick a style. Add a nickname and avatar if you like. Swipe through the cards, then save them to Photos or open the post editor. For more than 18 cards, save the full set first. This version passes only the first 18 to the editor.
+Open 小纸条 in Xiaohongshu, paste your text and pick a style. Add a nickname and avatar if you like. Swipe through the cards, then save them to Photos or open the post editor. The development preview lets you switch styles and adjust text size. You can save all cards, but must reduce the set to 18 or fewer to open the post editor.
 
 | Paste text and choose the note style | Review page one | Swipe to page two |
 |:---:|:---:|:---:|

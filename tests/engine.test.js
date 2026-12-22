@@ -10,7 +10,7 @@ test('XZT-ENGINE-001 shared fit uses the mobile line and page geometry', () => {
   const theme = themes.yuanfou;
   const info = { family: theme.family, name: '河边小记' };
   const ctx = {measureText(s) { return {width: Array.from(s).length * parseFloat(this.font.split(' ')[1])}; }};
-  const model = engine.fit(ctx,blocks,theme,info,'auto',layout);
+  const model = engine.fit(ctx,blocks,theme,info,'medium',layout);
   assert.deepEqual(model.pages,layout.fit(blocks,measure,theme,info).pages);
   assert.equal(model.pages.flat().map(x=>x.text).join(''),blocks.map(b=>b.text).join(''));
 });

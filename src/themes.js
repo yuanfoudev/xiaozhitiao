@@ -48,16 +48,16 @@
     c.fillText(info.name,x,y,976-x);
     c.restore();
   }
-  function panel(c, fill, shadow, radius) {
+  function panel(c, fill, shadow, radius, height) {
     c.save();
     c.shadowColor = shadow;
     c.shadowBlur = radius;
     c.shadowOffsetY = 12;
-    box(c,fill,60,60,960,1320,30);
+    box(c,fill,60,60,960,height-120,30);
     c.restore();
   }
   function footer(c, info, lines, index, styles = this.styles) {
-    credit(c,info,this.x,Math.min(1284,lines[lines.length-1].y + styles[lines[lines.length-1].kind].height + 118),36,this.palette.muted);
+    credit(c,info,this.x,Math.min((this.pageHeight || 1440)-156,lines[lines.length-1].y + styles[lines[lines.length-1].kind].height + 118),36,this.palette.muted);
   }
   const themes = {
     yuanfou: {
@@ -81,7 +81,7 @@
       palette:{ paper:'#fff', ink:'#454545', muted:'#655537', quote:'#fff8e8', bar:'#ffb000' },
       styles:styles([78,104],[56,84],[46,82],[46,82],78,36),
       header(c) {
-        box(c,this.palette.paper,0,0,1080,1440);
+        box(c,this.palette.paper,0,0,1080,this.pageHeight || 1440);
         c.fillStyle = '#edaa00';
         c.font = '36px '+sans;
         c.fillText('〈 备忘录',28,52);
@@ -94,50 +94,53 @@
         c.moveTo(1012,56); c.lineTo(1012,30); c.lineTo(1001,41);
         c.moveTo(1012,30); c.lineTo(1023,41); c.stroke();
       },
-      footer(c,info) { credit(c,info,64,1372,34,this.palette.muted); }
+      footer(c,info) { credit(c,info,64,(this.pageHeight || 1440)-68,34,this.palette.muted); }
     },
     easy: {
-      label:'深色', family, fallback, x:127, top:126, bottom:1230, unsignedBottom:1330,
+      label:'深色', titleGap:88, family, fallback, x:127, top:126, bottom:1230, unsignedBottom:1330,
       palette:{ paper:'#171717', ink:'#fafafa', title:'#fff3d0', muted:'#bababa', quote:'#242424', bar:'#ded1b2' },
       styles:styles([44,62],[39,60],[35,63],[35,60],60,28),
       header(c,info,lines) {
-        const g = c.createLinearGradient(0,0,1080,1440);
+        const height = this.pageHeight || 1440;
+        const g = c.createLinearGradient(0,0,1080,height);
         g.addColorStop(0,'#c3b1fa'); g.addColorStop(1,'#f6edce');
-        box(c,g,0,0,1080,1440);
-        panel(c,'#090909','rgba(0,0,0,.65)',54);
+        box(c,g,0,0,1080,height);
+        panel(c,'#090909','rgba(0,0,0,.65)',54,height);
         const titles = lines.filter(l => l.kind === 'title');
         const split = titles.length ? titles[titles.length-1].y + 96 : 72;
         if (titles.length) box(c,this.palette.paper,88,88,904,split-88);
         // XZT-SIGNATURE-001 有昵称才切分页脚。
         const signed = info.name;
-        const limit = signed ? 1252 : 1364;
+        const limit = height - (signed ? 188 : 76);
         if (split < limit) box(c,this.palette.paper,88,split+16,904,limit-split);
-        if (signed) box(c,this.palette.paper,88,1286,904,94);
+        if (signed) box(c,this.palette.paper,88,height-154,904,94);
       },
-      footer(c,info) { credit(c,info,165,1333,29,this.palette.muted); }
+      footer(c,info) { credit(c,info,165,(this.pageHeight || 1440)-107,29,this.palette.muted); }
     },
     tempA: {
       label:'渐变', family, fallback, x:116, top:126, bottom:1200, unsignedBottom:1314,
       palette:{ paper:'#fff', ink:'#0b0b0b', muted:'#888', quote:'#eff7fa', bar:'#66b7ce' },
       styles:styles([64,98],[54,82],[49,80],[46,76],94,42),
       header(c) {
-        const g = c.createLinearGradient(0,0,0,1440);
+        const height = this.pageHeight || 1440;
+        const g = c.createLinearGradient(0,0,0,height);
         g.addColorStop(0,'#69d4c4'); g.addColorStop(1,'#5896f8');
-        box(c,g,0,0,1080,1440);
-        panel(c,this.palette.paper,'rgba(38,54,85,.32)',32);
+        box(c,g,0,0,1080,height);
+        panel(c,this.palette.paper,'rgba(38,54,85,.32)',32,height);
       },
-      footer(c,info) { credit(c,info,116,1284,36,this.palette.muted); }
+      footer(c,info) { credit(c,info,116,(this.pageHeight || 1440)-156,36,this.palette.muted); }
     },
     blacksun: {
       label:'黑曜', family, fallback, x:120, top:120, bottom:1190, unsignedBottom:1314,
       palette:{ paper:'#010510', ink:'#f5f5f6', title:'#fff', muted:'#989aa6', quote:'#121625', bar:'#989ad9' },
       styles:styles([66,96],[54,82],[49,80],[46,76],88,40),
       header(c) {
-        box(c,'#101014',0,0,1080,1440);
+        const height = this.pageHeight || 1440;
+        box(c,'#101014',0,0,1080,height);
         c.save(); c.shadowColor = '#bdbdf2'; c.shadowBlur = 66;
-        box(c,'#b4b4c6',57,56,966,1326,33);
+        box(c,'#b4b4c6',57,56,966,height-114,33);
         c.restore();
-        box(c,this.palette.paper,60,60,960,1320,30);
+        box(c,this.palette.paper,60,60,960,height-120,30);
       },
       glow:true, footer
     }

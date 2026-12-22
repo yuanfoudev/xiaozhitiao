@@ -151,7 +151,7 @@ function createHarness(options = {}) {
   const window = {
     CardThemes,
     CardLayout: layout,
-    CardEngine: require('../src/engine'),
+    CardEngine: require('../src/engine'), CardControls: require('../src/controls'), CardPager: require('../src/pager'),
     xhs,
     URL,
     addEventListener() {},

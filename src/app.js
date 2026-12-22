@@ -5,13 +5,19 @@
   rewardSheet.dataset.variant = REWARD_SHEET_VARIANT;
   const layout = window.CardLayout;
   const byId = id => document.getElementById(id);
+  const crane = byId('crane');
+  const controls = window.CardControls;
+  const moveCrane = action => controls.moveCrane(crane,action);
+  crane.addEventListener('click', () => moveCrane('flutter'));
+  moveCrane('flutter');
   const source = byId('source');
   const generate = byId('generate'), save = byId('save'), post = byId('post'), reward = byId('reward');
   const result = byId('result'), status = byId('status');
   const editor = byId('editor'), track = byId('track'), back = byId('back');
   const viewport = byId('viewport');
   const themes = window.CardThemes;
-  let theme = themes.yuanfou, family, info, styles, pages = [], plan, busy = false;
+  let theme = themes.yuanfou, size = 'medium', pages = [], plan, busy = false;
+  let content, pending, reflowing = false;
   const sheet = document.createElement('canvas');
   sheet.width = 1080;
   sheet.height = 1440;
@@ -19,9 +25,9 @@
   if (!layout || !ctx || !sheet.toDataURL) return;
   const engine = window.CardEngine;
 
-  const exports = [];
-  async function exportPage(index) {
-    engine.draw(ctx, index, { theme, pages, styles, info });
+  let exports = [];
+  async function exportPage(index, model) {
+    engine.draw(ctx, index, model);
     if (sheet.toBlob && window.URL && URL.createObjectURL) {
       const blob = await new Promise(resolve => sheet.toBlob(resolve, 'image/png'));
       if (blob) return { blob, url: URL.createObjectURL(blob) };
@@ -38,23 +44,126 @@
       reader.readAsDataURL(page.blob);
     });
   }
-  async function prepareImages() {
-    for (let i = 0; i < pages.length; i++) {
-      const page = await exportPage(i);
-      exports.push(page);
-      const img = new Image();
-      img.id = 'page-' + i;
-      img.alt = '第 ' + (i+1) + ' 页';
-      img.src = page.url;
-      track.appendChild(img);
+  function release(images) {
+    for (const page of images) if (page.blob) URL.revokeObjectURL(page.url);
+  }
+
+  // XZT-PREVIEW-001 Stage a complete set before swapping the visible and exportable pages.
+  async function render(choice) {
+    const { parsed, author, loaded } = content;
+    const family = loaded ? choice.theme.family : choice.theme.fallback;
+    const info = { ...author, family };
+    const fitted = engine.fit(ctx, parsed.blocks, choice.theme, info, choice.size, layout);
+    if (!fitted.pages.length) throw Error('没有可生成的卡片');
+    const model = { ...choice, ...fitted, info, images: [] };
+    try {
+      for (let i = 0; i < model.pages.length; i++) {
+        const page = await exportPage(i, model);
+        model.images.push(page);
+        if (pending) {
+          release(model.images);
+          return null;
+        }
+        const img = new Image();
+        img.id = 'page-' + i;
+        img.alt = '第 ' + (i+1) + ' 页';
+        img.src = page.url;
+        page.img = img;
+      }
+      const first = model.images[0].img;
+      if (first.decode) await first.decode();
+      return model;
+    } catch (error) {
+      release(model.images);
+      throw error;
+    }
+  }
+
+  function show(model) {
+    const previous = exports;
+    const previousPage = result.hidden ? 0 : Math.max(0,index);
+    theme = model.theme;
+    size = model.size;
+    pages = model.pages;
+    exports = model.images;
+    plan = layout.publication(content.parsed.title, pages.length);
+    track.textContent = dots.textContent = '';
+    for (const page of exports) {
+      track.appendChild(page.img);
       dots.appendChild(document.createElement('span'));
     }
-    const first = track.firstChild;
-    if (first.decode) await first.decode();
+    editor.hidden = true;
+    result.hidden = false;
+    pager.reset();
+    viewport.scrollLeft = Math.min(previousPage,pages.length-1) * (viewport.clientWidth || 0);
+    index = -1;
+    preview();
+    release(previous);
+    byId('limitHint').textContent = plan.canPublish ? '' :
+      '共 ' + pages.length + ' 张，发笔记最多 18 张。请调小字号、精简文字或保存全部。';
+    for (const button of byId('themes').children) {
+      button.setAttribute('aria-pressed', themes[button.dataset.theme] === theme);
+    }
+    markChoice(model);
+  }
+
+  const sizeKeys = controls.sizes;
+  function markChoice(choice) {
+    for (const button of byId('previewThemes').children) {
+      button.setAttribute('aria-pressed', themes[button.dataset.style] === choice.theme);
+    }
+    for (const key of sizeKeys) byId('size-' + key).setAttribute('aria-pressed', key === choice.size);
+  }
+
+  function lockActions(locked) {
+    byId('readerToggle').disabled = busy;
+    back.disabled = save.disabled = locked;
+    post.disabled = locked || !plan || !plan.canPublish;
+    for (const button of byId('previewThemes').children) button.disabled = busy;
+    for (const key of sizeKeys) byId('size-' + key).disabled = busy;
+  }
+
+  // One canvas, one running job, one replaceable request.
+  let desired;
+  async function adjust(change) {
+    if (busy || result.hidden) return;
+    desired = { ...(desired || { theme, size }), ...change };
+    pending = desired;
+    markChoice(desired);
+    if (reflowing) return;
+    reflowing = true;
+    lockActions(true);
+    clearTimeout(statusTimer);
+    status.textContent = '';
+    byId('reflowHint').textContent = '排版中…';
+    try {
+      while (pending) {
+        const next = pending;
+        pending = null;
+        if (next.theme === theme && next.size === size) continue;
+        try {
+          const model = await render(next);
+          if (!model) continue;
+          if (pending) release(model.images);
+          else show(model);
+        } catch (error) {
+          if (pending) continue;
+          console.error(error);
+          markChoice({ theme, size });
+          status.textContent = '排版失败，已保留原图，请重试';
+          statusTimer = setTimeout(() => { status.textContent = ''; }, 3000);
+        }
+      }
+    } finally {
+      desired = null;
+      reflowing = false;
+      byId('reflowHint').textContent = '';
+      lockActions(false);
+    }
   }
 
   const dots = byId('dots');
-  let frame, index = -1;
+  let index = -1;
   function preview() {
     if (result.hidden || !pages.length) return;
     const current = Math.max(0, Math.min(pages.length - 1,
@@ -62,25 +171,26 @@
     if (index === current) return;
     index = current;
     for (const img of track.children) img.setAttribute('aria-hidden', img !== track.children[index]);
-    for (const dot of dots.children) dot.className = '';
-    dots.children[index].className = 'current';
+    controls.highlight(dots,index);
+    byId('pageLabel').textContent = (index+1)+' / '+pages.length;
     byId('count').textContent = '第 '+(index+1)+' 页，共 '+pages.length+' 页';
   }
-  viewport.addEventListener('scroll', () => {
-    if (frame == null) frame = requestAnimationFrame(() => {
-      frame = null;
-      preview();
-    });
+  const pager = window.CardPager.attach(viewport, {
+    count: () => pages.length, index: () => index, preview, hidden: () => result.hidden
   });
+
   function clear() {
+    setPanel(false);
     clearTimeout(statusTimer);
     viewport.scrollLeft = 0;
     result.hidden = true;
     pages = [];
+    pager.reset();
     index = -1;
     sheet.width = 1080;
     track.textContent = dots.textContent = byId('count').textContent = '';
-    for (const page of exports) if (page.blob) URL.revokeObjectURL(page.url);
+    release(exports);
+    content = plan = null;
     exports.length = 0;
 
     editor.hidden = false;
@@ -206,20 +316,75 @@
       document.fonts.load(weight + ' 44px NoteSerif','文章')));
     return faces.every(list => list.length > 0);
   }
-  function minimumLoading() {
+  // XZT-MOTION-001 Keep transforms off the horizontal scroller: it owns edge resistance.
+  const motionOK = () => typeof result.animate === 'function' &&
+    !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const ease = 'cubic-bezier(.22,.72,.22,1)';
+  let homeY = 0, homePosition;
+  function transitionPages(enter) {
+    const duration = enter ? 280 : 240;
+    const animations = [];
+    const slide = (node, frames, delay = 0) => {
+      animations.push(node.animate(frames, {
+        duration:duration-delay, delay, fill:'both', easing:ease
+      }));
+    };
+    editor.hidden = false;
+    editor.inert = result.inert = true;
+    window.scrollTo(0,homeY);
+    restoreText(homePosition);
+    document.body.classList.add('turning');
+    if (enter && plan.canPublish) result.classList.add('ready-to-post');
+    const home = { transform:'translateX(0)', opacity:1 };
+    const behind = { transform:'translateX(-9%)', opacity:0.08 };
+    const right = { transform:'translateX(100%)', opacity:1 };
+    slide(editor,enter ? [home,behind] : [behind,home]);
+    slide(result,enter ? [right,home] : [home,right]);
+    if (enter) {
+      slide(track,[{transform:'scale(.96)'},{transform:'scale(1)'}]);
+      slide(result.querySelector('footer'),[{transform:'translateY(14px)',opacity:0},home],55);
+    }
+    return Promise.all(animations.map(a => a.finished)).catch(()=>{}).then(() => {
+      editor.hidden = enter;
+      result.hidden = !enter;
+      animations.forEach(a=>a.cancel());
+      editor.inert = result.inert = false;
+      document.body.classList.remove('turning');
+      result.classList.remove('ready-to-post');
+    });
+  }
+
+  function goBack() {
+    if (busy || reflowing || result.hidden || !rewardSheet.inert) return;
+    function finishBack() {
+      clear();
+      busy = generate.disabled = false;
+      window.scrollTo(0,homeY);
+      restoreText(homePosition);
+    }
+    if (!motionOK()) return finishBack();
+    busy = generate.disabled = true;
+    return transitionPages(false).then(finishBack);
+  }
+
+  function minimumLoading(ms = 400) {
     // Start the minimum display time after the loading state has painted.
     return new Promise(resolve => requestAnimationFrame(() =>
-      requestAnimationFrame(() => setTimeout(resolve, 400))));
+      requestAnimationFrame(() => setTimeout(resolve, ms))));
   }
   async function generateCards() {
-    if (busy) return;
+    if (busy || expanded) return;
     const parsed = layout.parse(source.value);
     if (!parsed.blocks.length) return source.focus();
+    moveCrane('fold');
+    homeY = window.scrollY || 0;
+    homePosition = textPosition();
     clear();
     busy = generate.disabled = source.readOnly = true;
     generate.textContent = '生成中';
     generate.setAttribute('aria-busy','true');
-    const minimum = minimumLoading();
+    const animated = motionOK();
+    const minimum = minimumLoading(animated ? 120 : 400);
     try {
       edited = true;
       authorToggle.disabled = nickname.disabled = photo.disabled = true;
@@ -229,24 +394,16 @@
       const author = enabled ? { name, avatar } : { name: '', avatar: null };
       persistSignature(JSON.stringify({ enabled, name, avatar: avatar ? avatar.src : '' }));
       const loaded = await bounded(loadSerif(),3000);
-      // Keep measurement and later exports identical even if fonts arrive late.
-      family = loaded ? theme.family : theme.fallback;
-      info = Object.assign({}, author, { family });
-      const fitted = engine.fit(ctx, parsed.blocks, theme, info, 'auto', layout);
-      pages = fitted.pages;
-      styles = fitted.styles;
-      if (!pages.length) return;
-      await prepareImages();
+      content = { parsed, author, loaded };
+      size = 'medium';
+      const model = await render({ theme, size });
       await minimum;
-      editor.hidden = true;
-      plan = layout.publication(parsed.title, pages.length);
-      result.hidden = false;
-      viewport.scrollLeft = 0;
+      show(model);
+      if (animated) await transitionPages(true);
       window.scrollTo(0,0);
-      preview();
-      save.disabled = post.disabled = false;
     } catch (error) {
       clear();
+      status.textContent = '生成失败，请重试';
       console.error(error);
     } finally {
       await minimum;
@@ -254,6 +411,7 @@
       generate.removeAttribute('aria-busy');
       generate.textContent = '生成卡片';
       busy = generate.disabled = source.readOnly = false;
+      if (!result.hidden) lockActions(false);
     }
   }
 
@@ -325,7 +483,8 @@
   }
   let statusTimer;
   async function deliver(publish) {
-    if (busy || !pages.length) return;
+    // XZT-POST-018 Never hand the bridge a partial set.
+    if (!panel.hidden || busy || reflowing || !pages.length || (publish && !plan.canPublish)) return;
     clearTimeout(statusTimer);
     const button = publish ? post : save;
     const label = button.textContent;
@@ -337,7 +496,8 @@
     const count = publish ? plan.count : pages.length;
     const images = [];
     let saved = 0;
-    busy = back.disabled = post.disabled = save.disabled = true;
+    busy = true;
+    lockActions(true);
     try {
       if (!available('writeTempFile') || !available(publish ? 'postNote' : 'saveImageToPhotosAlbum')) {
         throw new Error(outside);
@@ -363,7 +523,8 @@
       await minimum;
       button.removeAttribute('aria-busy');
       button.textContent = label;
-      busy = back.disabled = post.disabled = save.disabled = false;
+      busy = false;
+      lockActions(false);
       // XZT-REWARD-001 全部图片保存成功才弹。postNote 只确认打开发布页，无法确认发出。
       if (!publish && saved === count && count > 0 && offerReward(saved)) message = '';
       status.textContent = message;
@@ -371,24 +532,191 @@
     }
   }
 
+  // XZT-EDIT-001 Resize the existing textarea so selections and undo survive.
+  const composer = byId('composer'), expand = byId('expandText'), finish = byId('finishText');
+  let expanded = false, editorScroll = 0, lastScroll = null;
+  function countText() {
+    const length = Array.from(source.value.replace(/\s/g, '')).length;
+    byId('wordCount').textContent = length + ' 字';
+  }
+  function textPosition() {
+    const max = source.scrollHeight - source.clientHeight;
+    // A taller viewport may have clamped the old position to its own bottom.
+    // Preserve the requested offset until the user actually moves or edits.
+    if (expanded && lastScroll && (max <= 1 ||
+        (!lastScroll.bottom && lastScroll.top > max && source.scrollTop >= max-1))) {
+      return lastScroll;
+    }
+    return { top: source.scrollTop, bottom: max > 1 && max - source.scrollTop <= 2 };
+  }
+  function restoreText(position) {
+    lastScroll = position;
+    source.scrollTop = position.bottom ? source.scrollHeight : position.top;
+  }
+  function fitEditor() {
+    if (!expanded) return;
+    const position = textPosition();
+    const view = window.visualViewport;
+    // Match the original line width across both states to avoid rewrapping.
+    source.style.maxWidth = (editor.clientWidth - 2) + 'px';
+    composer.style.setProperty('--edit-top', (view ? view.offsetTop : 0) + 'px');
+    composer.style.setProperty('--edit-height', (view ? view.height : window.innerHeight) + 'px');
+    restoreText(position);
+  }
+  // Thumb length and position reflect just the scrollable text, excluding the tools.
+  const thumb = byId('scrollThumb');
+  let fadeThumb;
+  function updateThumb(scrolling) {
+    const height = source.clientHeight, range = source.scrollHeight-height;
+    if (!height || range <= 1) {
+      thumb.style.opacity = '0';
+      return;
+    }
+    const rail = height-18;
+    const length = Math.max(22,rail*height/source.scrollHeight);
+    const progress = Math.max(0,Math.min(1,source.scrollTop/range));
+    thumb.style.height = length+'px';
+    thumb.style.top = (source.offsetTop+9)+'px';
+    thumb.style.transform = 'translateY('+Math.round(progress*(rail-length))+'px)';
+    if (scrolling) {
+      clearTimeout(fadeThumb);
+      thumb.style.opacity = '1';
+      fadeThumb = setTimeout(()=>{ thumb.style.opacity = '0'; },800);
+    }
+  }
+  source.addEventListener('scroll', () => {
+    // Leaving the clamped edge invalidates the pre-expansion anchor.
+    if (expanded && source.scrollTop < source.scrollHeight-source.clientHeight-2) lastScroll = null;
+    updateThumb(true);
+  }, {passive:true});
+  source.addEventListener('input', () => updateThumb(false));
+  if (window.ResizeObserver) new ResizeObserver(()=>updateThumb(false)).observe(source);
+
+  // Animate an empty paper surface between the actual bounds. The textarea
+  // gets its final size and keyboard focus immediately, without scaling glyphs.
+  let morphs = [];
+  function morphEditor(before, on) {
+    const after = composer.getBoundingClientRect();
+    const paper = byId('editSurface');
+    const full = on ? after : before;
+    const options = {duration:220,easing:ease};
+    const bounds = r => ({
+      transform:'translate('+r.left+'px,'+r.top+'px) scale('+r.width/full.width+','+r.height/full.height+')',
+      borderRadius:r===full ? '0px' : '12px'
+    });
+    paper.style.width = full.width+'px';
+    paper.style.height = full.height+'px';
+    const delta = (before.top-after.top)*.35;
+    morphs = [
+      paper.animate([bounds(before),bounds(after)],options),
+      composer.animate([{opacity:0,transform:'translateY('+delta+'px)'},
+                        {opacity:1,transform:'translateY(0)'}],options)
+    ];
+    for (const node of editor.children) {
+      if (node===composer) continue;
+      morphs.push(node.animate(on ? [{opacity:1},{opacity:0}] : [{opacity:0},{opacity:1}],options));
+    }
+  }
+
+  function setExpanded(on) {
+    if (busy || expanded === on) return;
+    const before = motionOK() ? composer.getBoundingClientRect() : null;
+    morphs.forEach(animation => animation.cancel());
+    morphs = [];
+    const { selectionStart, selectionEnd, selectionDirection } = source;
+    const position = textPosition();
+    if (on) { editorScroll = window.scrollY; lastScroll = position; }
+    else source.blur();
+    expanded = on;
+    expand.hidden = on;
+    finish.hidden = !on;
+    expand.setAttribute('aria-expanded', String(on));
+    document.body.classList.toggle('editing', on);
+    for (const child of editor.children) if (child !== composer) child.inert = on;
+    fitEditor();
+    if (on) source.focus({ preventScroll: true });
+    else {
+      source.style.maxWidth = '';
+      expand.focus({ preventScroll: true });
+      window.scrollTo(0,editorScroll);
+    }
+    source.setSelectionRange(selectionStart,selectionEnd,selectionDirection);
+    restoreText(position);
+    countText();
+    if (before) morphEditor(before,on);
+  }
+  source.addEventListener('input', event => {
+    if (event && event.inputType === 'insertFromPaste') moveCrane('nod');
+    if (expanded && source.scrollHeight > source.clientHeight) lastScroll = null;
+    countText();
+  });
+  countText();
+  expand.addEventListener('click', () => setExpanded(true));
+  finish.addEventListener('click', () => setExpanded(false));
+  window.addEventListener('resize', fitEditor);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitEditor);
+    window.visualViewport.addEventListener('scroll', fitEditor);
+  }
+
+  // XZT-READER-001 The sheet replaces the action row. Dismissing keeps all changes.
+  const panel = byId('readerPanel'), readerToggle = byId('readerToggle');
+  function setPanel(open) {
+    panel.hidden = !open;
+    byId('outputActions').hidden = open;
+    readerToggle.setAttribute('aria-expanded', String(open));
+  }
+  readerToggle.addEventListener('click', () => {
+    if (busy || result.hidden) return;
+    setPanel(true);
+    if (document.activeElement === readerToggle) byId('panelGrip').focus({preventScroll:true});
+  });
+  function dismissPanel() {
+    if (panel.hidden) return;
+    setPanel(false);
+    if (readerToggle.focus) readerToggle.focus({preventScroll:true});
+  }
+  byId('panelGrip').addEventListener('click', dismissPanel);
+  viewport.addEventListener('click', dismissPanel);
+  let origin;
+  panel.addEventListener('touchstart', e => {
+    origin = e.touches.length === 1 ? e.touches[0] : null;
+  }, {passive:true});
+  panel.addEventListener('touchcancel', () => { origin = null; });
+  panel.addEventListener('touchend', e => {
+    if (!origin) return;
+    const point = e.changedTouches[0];
+    const dy = point.clientY - origin.clientY, dx = point.clientX - origin.clientX;
+    origin = null;
+    if (dy >= 36 && dy > Math.abs(dx)) {
+      if (e.cancelable) e.preventDefault();
+      dismissPanel();
+    }
+  }, {passive:false});
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    if (expanded) setExpanded(false);
+    else dismissPanel();
+  });
+  const themeButton = id => controls.swatch(document,id,themes[id].label,theme === themes[id]);
   Object.keys(themes).forEach(id => {
-    const button = document.createElement('button');
-    const swatch = document.createElement('span');
-    swatch.className = id;
-    for (let i=0; i<5; i++) swatch.appendChild(document.createElement('i'));
-    swatch.setAttribute('aria-hidden','true');
-    button.appendChild(swatch);
-    button.appendChild(document.createTextNode(themes[id].label));
+    const button = themeButton(id);
     button.dataset.theme = id;
-    button.setAttribute('aria-pressed',theme === themes[id]);
     button.addEventListener('click', () => {
       if (busy) return;
       theme = themes[id];
       for (const choice of Array.from(byId('themes').children)) choice.setAttribute('aria-pressed',choice === button);
     });
     byId('themes').appendChild(button);
+    const option = themeButton(id);
+    option.dataset.style = id;
+    option.addEventListener('click', () => adjust({ theme: themes[id] }));
+    byId('previewThemes').appendChild(option);
   });
-  back.addEventListener('click', () => { clear(); window.scrollTo(0,0); });
+  for (const key of sizeKeys) {
+    byId('size-' + key).addEventListener('click', () => adjust({ size: key }));
+  }
+  back.addEventListener('click', goBack);
   generate.addEventListener('click', generateCards);
   save.addEventListener('click', () => deliver(false));
   post.addEventListener('click', () => deliver(true));
