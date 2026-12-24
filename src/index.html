@@ -47,22 +47,26 @@
       </div>
       <h2>风格</h2>
       <div id="themes" class="swatches" role="group" aria-label="风格"></div>
-      <div class="author-head">
-        <h2>作者信息</h2>
-        <input id="authorToggle" class="switch" type="checkbox" role="switch" aria-label="显示作者信息">
-        <label for="captionToggle">发笔记带正文</label>
-        <input id="captionToggle" class="switch" type="checkbox" role="switch">
-      </div>
-      <div id="authorFields" hidden>
-        <label class="avatar">
-          <span>头像</span>
-          <img id="portrait" alt="" hidden>
-          <input id="photo" type="file" accept="image/*" aria-label="选择头像">
+      <div class="settings">
+        <label class="setting">
+          <span>作者信息</span>
+          <input id="authorToggle" class="switch" type="checkbox" role="switch" aria-label="显示作者信息">
         </label>
-        <div class="author-lines">
-          <input id="nickname" type="text" placeholder="昵称" aria-label="昵称" autocomplete="off">
-          <input id="bio" type="text" placeholder="签名（选填）" aria-label="签名" autocomplete="off">
+        <div id="authorFields" hidden>
+          <label class="avatar">
+            <span>头像</span>
+            <img id="portrait" alt="" hidden>
+            <input id="photo" type="file" accept="image/*" aria-label="选择头像">
+          </label>
+          <div class="author-lines">
+            <input id="nickname" type="text" placeholder="昵称" aria-label="昵称" autocomplete="off">
+            <input id="bio" type="text" placeholder="签名（选填）" aria-label="签名" autocomplete="off">
+          </div>
         </div>
+        <label class="setting">
+          <span>发笔记带正文</span>
+          <input id="captionToggle" class="switch" type="checkbox" role="switch">
+        </label>
       </div>
       <button id="generate" disabled>生成卡片</button>
     </section>
