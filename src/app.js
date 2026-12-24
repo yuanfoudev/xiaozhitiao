@@ -564,7 +564,6 @@
     root.classList.toggle('capsule', Boolean(capsule));
     root.style.setProperty('--content-top', top + 'px');
     root.style.setProperty('--bar-right', (capsule ? Math.max(0, width - capsule.left) + 8 : 0) + 'px');
-    root.style.setProperty('--capsule-edge', (capsule ? Math.max(12, width - capsule.right) : 12) + 'px');
     preview();
   }
   async function safeArea() {

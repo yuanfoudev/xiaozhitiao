@@ -699,8 +699,9 @@ print(renderer.render_markdown_file(Path('fixtures/sample_long.md'), opts)['page
       await size(width,844);
       assert.ok(await evaluate(`(()=>{
         const tip=document.querySelector("#result .follow-tip"), r=tip.getBoundingClientRect();
-        return r.right<=innerWidth-11 && r.top>=back.getBoundingClientRect().bottom-1 &&
-          r.height<=24 && r.width>0 && getComputedStyle(tip).fontSize==="12px" &&
+        const t=document.querySelector('.preview-title').getBoundingClientRect();
+        return Math.abs(r.left+r.right-innerWidth)<1.5 && Math.abs(t.left+t.right-innerWidth)<1.5 && r.top>=back.getBoundingClientRect().bottom-1 &&
+          r.height<=32 && r.width>0 && getComputedStyle(tip).fontSize==="13px" &&
           tip.textContent==="♥ 点右上角 ··· 关注作者" && tip.tabIndex===-1;
       })()`));
     }

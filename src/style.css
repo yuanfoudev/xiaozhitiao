@@ -161,8 +161,9 @@ footer { flex: none; background: #f6f3ed; border-top: 1px solid #e1dacf; padding
 footer button { padding: 9px 4px; }
 footer .row { max-width: 584px; margin: auto; }
 .follow-tip {
-  flex: none; align-self: flex-end; margin-right: var(--capsule-edge, 12px);
-  white-space: nowrap; font-size: 12px; line-height: 22px; color: #766e65;
+  flex: none; align-self: center; margin-top: 6px;
+  white-space: nowrap; font-size: 13px; line-height: 20px; color: #504a46;
+  background: #fbf3ee; border: 1px solid #ebd1c6; border-radius: 99px; padding: 4px 13px;
 }
 .follow-tip b { color: #913e2d; }
 #rewardSheet {
@@ -206,7 +207,7 @@ p:empty { display: none; }
 .capsule main { padding-top: 0; }
 .capsule #editor header { height: 44px; margin-bottom: 14px; padding-right: calc(var(--bar-right, 0px) - 18px); }
 .capsule h1 { font-size: 22px; }
-.preview-title { position: absolute; left: 41px; font-size: 16px; font-weight: 600; }
+.preview-title { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 600; }
 #outputActions[hidden] { display: none; }
 #readerToggle {
   flex: none; width: 48px; height: 48px; margin-right: 12px; padding: 0;
@@ -241,7 +242,7 @@ p:empty { display: none; }
 #reflowHint { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%);
   background: #302920db; color: white; font-size: 13px; padding: 7px 14px; border-radius: 20px; pointer-events: none; }
 @media (max-width: 360px) {
-  .preview-title { left: 36px; font-size: 14px; }
+  .preview-title { font-size: 16px; }
   #readerToggle { margin-right: 6px; }
 }
 @media (max-height: 600px) {
