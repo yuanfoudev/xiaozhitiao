@@ -79,6 +79,50 @@
     }
   }
 
+  // XZT-POST-CAPTION-001 The post form gets plain text, never the card's Markdown marks.
+  const captionLimit = 1000;
+  const plain = text => text
+    .replace(/^#{3,6} +/gm, '')
+    .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .trim();
+  function firstPhrase(text) {
+    const line = text.split('\n')[0];
+    const sentence = (/^.*?[。！？!?](?=.)/u.exec(line) || [line])[0].replace(/。$/, '');
+    if (Array.from(sentence).length <= 20) return sentence;
+    // Prefer a pause over a cut through the middle of a phrase.
+    const head = Array.from(sentence).slice(0,20).join('');
+    const pause = Math.max(...Array.from('，、；：,;:', c => head.lastIndexOf(c)));
+    return pause >= 6 ? head.slice(0,pause) : sentence;
+  }
+  function draftPost({ title, blocks }) {
+    const parts = blocks.map(block => ({ ...block, text: plain(block.text) })).filter(block => block.text);
+    let heading = plain(title);
+    // Without a level-one heading, the opening line suggests an editable title.
+    if (!heading && parts.length) heading = firstPhrase(parts[0].text);
+    // Drop the opening only when the title already carries all of it.
+    if (parts.length && parts[0].text.replace(/。$/, '') === heading &&
+        Array.from(heading).length <= 20) parts.shift();
+    let text = '', last;
+    for (const block of parts) {
+      const tight = last && (block.continuation || (block.kind === 'item' && last.kind === 'item'));
+      text += (last ? (tight ? '\n' : '\n\n') : '') + block.text;
+      last = block;
+    }
+    const total = text.length;
+    if (total > captionLimit) {
+      let head = '';
+      for (const ch of text) {
+        if (head.length + ch.length > captionLimit) break;
+        head += ch;
+      }
+      const end = Math.max(...Array.from('。！？!?\n', c => head.lastIndexOf(c)));
+      text = (end >= captionLimit / 2 ? head.slice(0,end+1) : head).trim();
+    }
+    return { heading, text, total };
+  }
+
   function show(model) {
     const previous = exports;
     const previousPage = result.hidden ? 0 : Math.max(0,index);
@@ -86,7 +130,9 @@
     size = model.size;
     pages = model.pages;
     exports = model.images;
-    plan = layout.publication(content.parsed.title, pages.length);
+    const draft = draftPost(content.parsed);
+    plan = { ...layout.publication(draft.heading, pages.length), caption: draft };
+    showCaption();
     track.textContent = dots.textContent = '';
     for (const page of exports) {
       track.appendChild(page.img);
@@ -119,6 +165,7 @@
     byId('readerToggle').disabled = busy;
     back.disabled = save.disabled = locked;
     post.disabled = locked || !plan || !plan.canPublish;
+    captionToggle.disabled = locked;
     for (const button of byId('previewThemes').children) button.disabled = busy;
     for (const key of sizeKeys) byId('size-' + key).disabled = busy;
   }
@@ -265,6 +312,32 @@
       const res = await call('setStorage', { key: 'signature', data });
       if (res && res.errMsg === 'setStorage:ok') saved = data;
     }).catch(() => { /* 本次仍按输入生成 */ });
+  }
+  // XZT-POST-CAPTION-001 Off until the user opts in. The choice is remembered on this device.
+  const captionToggle = byId('captionToggle');
+  let captionTouched = false;
+  function showCaption() {
+    const { text, total } = plan ? plan.caption : { text: '', total: 0 };
+    byId('captionNote').textContent = !plan || !captionToggle.checked ? '' :
+      !text ? '没有可带入的正文' :
+      total > captionLimit ? '超过 ' + captionLimit + ' 字，只带前 ' + text.length + ' 字' :
+      '发布页可再改';
+  }
+  captionToggle.addEventListener('change', () => {
+    captionTouched = true;
+    showCaption();
+    if (olderThan(9460) || !available('setStorage')) return;
+    const data = captionToggle.checked ? 'on' : 'off';
+    writes = writes.then(() => call('setStorage', { key: 'caption', data })).catch(() => {});
+  });
+  async function restoreCaption() {
+    if (olderThan(9460) || !available('getStorage')) return;
+    try {
+      const { data } = await call('getStorage', { key: 'caption' });
+      if (captionTouched || data !== 'on') return;
+      captionToggle.checked = true;
+      showCaption();
+    } catch (error) { /* 无可用缓存 */ }
   }
   function limitName() {
     // XZT-SIGNATURE-001 按码点限制 16 字，避免截断表情。
@@ -515,7 +588,9 @@
         }
       }
       if (publish) {
-        await call('postNote', { pageType: 'photo_publish', title: plan.title, mediaInfo: { image_resources: images } });
+        const note = { pageType: 'photo_publish', title: plan.title, mediaInfo: { image_resources: images } };
+        if (captionToggle.checked && plan.caption.text) note.content = plan.caption.text;
+        await call('postNote', note);
       } else message = '已保存 ' + saved + ' 张';
     } catch (err) {
       message = err && err.message === outside ? outside : '保存失败';
@@ -663,7 +738,7 @@
   const panel = byId('readerPanel'), readerToggle = byId('readerToggle');
   function setPanel(open) {
     panel.hidden = !open;
-    byId('outputActions').hidden = open;
+    byId('outputActions').hidden = byId('captionRow').hidden = open;
     readerToggle.setAttribute('aria-expanded', String(open));
   }
   readerToggle.addEventListener('click', () => {
@@ -731,6 +806,7 @@
   window.addEventListener('resize', () => { preview(); safeArea(); });
   safeArea();
   restoreSignature();
+  restoreCaption();
   generate.disabled = false;
   status.textContent = '';
 }());

@@ -247,6 +247,10 @@ p:empty { display: none; }
   .switch, .switch::before { transition: none; }
 }
 
+#captionRow:not([hidden]) { display: flex; align-items: center; max-width: 584px; margin: -4px auto 4px; }
+#captionRow label { flex: none; padding: 10px 0; font-size: 14px; line-height: 20px; color: #4b4038; }
+#captionNote { flex: 1; min-width: 0; margin: 0 10px 0 8px; font-size: 12px; line-height: 16px; color: #766e65; }
+
 /* The crane lives only in the editor and the save sheet. */
 #crane {
   background: none; border: none; flex: none; padding: 0; color: #755e50;
