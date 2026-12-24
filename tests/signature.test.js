@@ -584,3 +584,37 @@ test('开关开启但昵称仅空白时视为未填，照常生成且不绘制�
   // 开关切换时写过一次，生成时 name 仍为 '' 未变化不再重写
   assert.equal(h.calls.filter(([m]) => m === 'setStorage').length, 1);
 });
+
+test('XZT-SIGNATURE-002: 签名画在昵称下方、限 24 字并保存，无昵称不画，不改变分页', async () => {
+  const h = createHarness();
+  await h.flush();
+  h.ids.authorToggle.checked = true;
+  await h.ids.authorToggle.trigger('change');
+  h.ids.nickname.value = '小红薯';
+  h.ids.bio.value = '字'.repeat(30);
+  await h.ids.bio.trigger('input', { isComposing: false });
+  assert.equal(h.ids.bio.value, '字'.repeat(24));
+  h.ids.bio.value = ' 慢慢写 ';
+  h.ids.source.value = '测试正文';
+  await h.ids.generate.trigger('click');
+  await h.flush();
+  const at = text => h.drawCalls.find(c => c.op === 'fillText' && c.text === text);
+  assert.ok(at('慢慢写').y > at('小红薯').y);
+  assert.equal(at('慢慢写').x, at('小红薯').x);
+  assert.equal(JSON.parse(h.store.get('signature')).bio, '慢慢写');
+  const y = at('测试正文').y;
+  await h.ids.back.trigger('click');
+  h.drawCalls.length = 0;
+  h.ids.bio.value = '';
+  await h.ids.generate.trigger('click');
+  await h.flush();
+  assert.equal(at('测试正文').y, y);
+  assert.ok(!('bio' in JSON.parse(h.store.get('signature'))));
+  await h.ids.back.trigger('click');
+  h.drawCalls.length = 0;
+  h.ids.nickname.value = '';
+  h.ids.bio.value = '慢慢写';
+  await h.ids.generate.trigger('click');
+  await h.flush();
+  assert.ok(!at('慢慢写'));
+});

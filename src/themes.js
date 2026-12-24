@@ -45,7 +45,13 @@
     }
     c.fillStyle = color;
     c.font = '500 ' + size + 'px ' + info.family;
-    c.fillText(info.name,x,y,976-x);
+    // XZT-SIGNATURE-002 The optional bio shares the author's row height, so paging never moves.
+    c.fillText(info.name,x,info.bio ? y-size*0.5 : y,976-x);
+    if (info.bio) {
+      c.globalAlpha = 0.76;
+      c.font = '500 ' + Math.round(size*0.68) + 'px ' + info.family;
+      c.fillText(info.bio,x,y+size*0.66,976-x);
+    }
     c.restore();
   }
   function panel(c, fill, shadow, radius, height) {

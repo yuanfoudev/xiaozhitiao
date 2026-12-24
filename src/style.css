@@ -17,12 +17,12 @@ header { margin-bottom: 18px; }
 h1,h2 { margin: 0; }
 h1 { font: 700 26px/1.4 NoteSerif,serif; }
 h2 { font-size: 16px; font-weight: 600; }
-textarea,#nickname,button { font: inherit; color: inherit; border-radius: 10px; padding: 10px 12px; border: 1px solid #ded7cc; min-width: 0; background: #fffefa; }
+textarea,#nickname,#bio,button { font: inherit; color: inherit; border-radius: 10px; padding: 10px 12px; border: 1px solid #ded7cc; min-width: 0; background: #fffefa; }
 #composer {
   position: relative; z-index: 2;
   margin: 7px 0 18px; display: flex; flex-direction: column; background: #fffefa;
   border: 1px solid #ded7cc; border-radius: 12px;
-  height: 47vh; min-height: 170px; max-height: 460px;
+  height: 43vh; min-height: 170px; max-height: 460px;
 }
 #composer:focus-within { border-color: #ad6652; }
 #source {
@@ -92,12 +92,15 @@ button { flex: 1; background: #913e2d; border-color: #913e2d; color: white; font
 .switch:checked::before { transform: translateX(18px); }
 .switch:disabled { opacity: .55; }
 .switch:focus:not(:focus-visible) { outline: none; }
-#authorFields:not([hidden]) { display: flex; align-items: center; margin-top: 12px; }
+#authorFields:not([hidden]) { display: flex; align-items: flex-start; margin-top: 12px; }
 .avatar { position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: #fffefa; border: 1px solid #ded7cc; color: #675f57; font-size: 12px; line-height: 44px; text-align: center; }
 .avatar img, #photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 #photo { opacity: 0; cursor: pointer; }
 .avatar:focus-within { outline: 2px solid #ad6652; }
-#nickname { flex: 1; margin-left: 12px; }
+.author-head label { margin-left: auto; padding: 9px 0; font-weight: 600; cursor: pointer; }
+.author-lines { flex: 1; min-width: 0; margin-left: 12px; }
+#nickname, #bio { display: block; width: 100%; padding-top: 7px; padding-bottom: 7px; }
+#bio { margin-top: 6px; }
 #generate { width: 100%; margin-top: 14px; }
 button:not([data-theme]):not([data-style]):active,button:disabled { opacity: .55; }
 button[aria-busy=true] { opacity: .85; }
@@ -246,10 +249,6 @@ p:empty { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .switch, .switch::before { transition: none; }
 }
-
-#captionRow:not([hidden]) { display: flex; align-items: center; max-width: 584px; margin: -4px auto 4px; }
-#captionRow label { flex: none; padding: 10px 0; font-size: 14px; line-height: 20px; color: #4b4038; }
-#captionNote { flex: 1; min-width: 0; margin: 0 10px 0 8px; font-size: 12px; line-height: 16px; color: #766e65; }
 
 /* The crane lives only in the editor and the save sheet. */
 #crane {

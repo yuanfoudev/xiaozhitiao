@@ -132,7 +132,6 @@
     exports = model.images;
     const draft = draftPost(content.parsed);
     plan = { ...layout.publication(draft.heading, pages.length), caption: draft };
-    showCaption();
     track.textContent = dots.textContent = '';
     for (const page of exports) {
       track.appendChild(page.img);
@@ -145,8 +144,10 @@
     index = -1;
     preview();
     release(previous);
-    byId('limitHint').textContent = plan.canPublish ? '' :
-      '共 ' + pages.length + ' 张，发笔记最多 18 张。请调小字号、精简文字或保存全部。';
+    byId('limitHint').textContent = !plan.canPublish ?
+      '共 ' + pages.length + ' 张，发笔记最多 18 张。请调小字号、精简文字或保存全部。' :
+      captionToggle.checked && draft.total > captionLimit ?
+      '正文超过 ' + captionLimit + ' 字，只带前 ' + draft.text.length + ' 字' : '';
     for (const button of byId('themes').children) {
       button.setAttribute('aria-pressed', themes[button.dataset.theme] === theme);
     }
@@ -165,7 +166,6 @@
     byId('readerToggle').disabled = busy;
     back.disabled = save.disabled = locked;
     post.disabled = locked || !plan || !plan.canPublish;
-    captionToggle.disabled = locked;
     for (const button of byId('previewThemes').children) button.disabled = busy;
     for (const key of sizeKeys) byId('size-' + key).disabled = busy;
   }
@@ -252,7 +252,7 @@
     });
   }
   const authorToggle = byId('authorToggle'), authorFields = byId('authorFields');
-  const nickname = byId('nickname'), photo = byId('photo'), portrait = byId('portrait');
+  const nickname = byId('nickname'), bio = byId('bio'), photo = byId('photo'), portrait = byId('portrait');
   let avatar = null, edited = false, selection = 0;
   let saved = JSON.stringify({ enabled: false, name: '', avatar: '' }), writes = Promise.resolve();
 
@@ -273,11 +273,18 @@
   function currentName() {
     return Array.from((nickname.value || '').trim()).slice(0,16).join('').trim();
   }
+  // XZT-SIGNATURE-002 Stored only when filled, so earlier caches keep their exact shape.
+  const bioLimit = 24;
+  function currentBio() {
+    return Array.from((bio.value || '').trim()).slice(0,bioLimit).join('').trim();
+  }
   function serializeSignature() {
+    const text = currentBio();
     return JSON.stringify({
       enabled: Boolean(authorToggle.checked),
       name: currentName(),
-      avatar: avatar ? avatar.src : ''
+      avatar: avatar ? avatar.src : '',
+      ...(text && { bio: text })
     });
   }
   // XZT-SIGNATURE-001 只回填本地手填值，兼容旧格式无 enabled 时按 name 非空推导，迟到读取不覆盖编辑。
@@ -293,12 +300,15 @@
       if (value.enabled !== undefined && typeof value.enabled !== 'boolean') return;
       const name = value.name.trim(), url = value.avatar;
       const enabled = value.enabled !== undefined ? value.enabled : Boolean(name);
-      if (!enabled && !name && !url) return;
+      const line = typeof value.bio === 'string' && !/[\r\n]/.test(value.bio) &&
+        Array.from(value.bio).length <= bioLimit ? value.bio.trim() : '';
+      if (!enabled && !name && !url && !line) return;
       if (url && !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(url)) return;
       const img = url ? await imageFrom(url) : null;
       if (edited || (url && !img)) return;
-      saved = JSON.stringify({ enabled, name, avatar: url });
+      saved = JSON.stringify({ enabled, name, avatar: url, ...(line && { bio: line }) });
       nickname.value = name;
+      bio.value = line;
       showAvatar(img);
       authorToggle.checked = enabled;
       authorFields.hidden = !enabled;
@@ -316,16 +326,8 @@
   // XZT-POST-CAPTION-001 Off until the user opts in. The choice is remembered on this device.
   const captionToggle = byId('captionToggle');
   let captionTouched = false;
-  function showCaption() {
-    const { text, total } = plan ? plan.caption : { text: '', total: 0 };
-    byId('captionNote').textContent = !plan || !captionToggle.checked ? '' :
-      !text ? '没有可带入的正文' :
-      total > captionLimit ? '超过 ' + captionLimit + ' 字，只带前 ' + text.length + ' 字' :
-      '发布页可再改';
-  }
   captionToggle.addEventListener('change', () => {
     captionTouched = true;
-    showCaption();
     if (olderThan(9460) || !available('setStorage')) return;
     const data = captionToggle.checked ? 'on' : 'off';
     writes = writes.then(() => call('setStorage', { key: 'caption', data })).catch(() => {});
@@ -336,7 +338,6 @@
       const { data } = await call('getStorage', { key: 'caption' });
       if (captionTouched || data !== 'on') return;
       captionToggle.checked = true;
-      showCaption();
     } catch (error) { /* 无可用缓存 */ }
   }
   function limitName() {
@@ -348,6 +349,14 @@
     if (!event.isComposing) limitName();
   });
   nickname.addEventListener('compositionend', limitName);
+  function limitBio() {
+    bio.value = Array.from(bio.value).slice(0,bioLimit).join('');
+  }
+  bio.addEventListener('input', event => {
+    edited = true;
+    if (!event.isComposing) limitBio();
+  });
+  bio.addEventListener('compositionend', limitBio);
   // XZT-SIGNATURE-001 开关关闭即隐藏作者行且保留数据，切换时写一次 storage。
   authorToggle.addEventListener('change', () => {
     edited = true;
@@ -460,12 +469,12 @@
     const minimum = minimumLoading(animated ? 120 : 400);
     try {
       edited = true;
-      authorToggle.disabled = nickname.disabled = photo.disabled = true;
+      authorToggle.disabled = captionToggle.disabled = nickname.disabled = bio.disabled = photo.disabled = true;
       const enabled = Boolean(authorToggle.checked);
       const name = currentName();
       // XZT-SIGNATURE-001 开关关闭不画作者且保留数据；有变化写 storage，不阻塞生成。
-      const author = enabled ? { name, avatar } : { name: '', avatar: null };
-      persistSignature(JSON.stringify({ enabled, name, avatar: avatar ? avatar.src : '' }));
+      const author = enabled ? { name, avatar, bio: currentBio() } : { name: '', avatar: null };
+      persistSignature(serializeSignature());
       const loaded = await bounded(loadSerif(),3000);
       content = { parsed, author, loaded };
       size = 'medium';
@@ -480,7 +489,7 @@
       console.error(error);
     } finally {
       await minimum;
-      authorToggle.disabled = nickname.disabled = photo.disabled = false;
+      authorToggle.disabled = captionToggle.disabled = nickname.disabled = bio.disabled = photo.disabled = false;
       generate.removeAttribute('aria-busy');
       generate.textContent = '生成卡片';
       busy = generate.disabled = source.readOnly = false;
@@ -738,7 +747,7 @@
   const panel = byId('readerPanel'), readerToggle = byId('readerToggle');
   function setPanel(open) {
     panel.hidden = !open;
-    byId('outputActions').hidden = byId('captionRow').hidden = open;
+    byId('outputActions').hidden = open;
     readerToggle.setAttribute('aria-expanded', String(open));
   }
   readerToggle.addEventListener('click', () => {

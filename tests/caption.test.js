@@ -52,10 +52,9 @@ async function publish(text, { on = true, stored, tool = {} } = {}) {
 }
 
 test('默认不带正文，标题照常预填', async () => {
-  const { note, ids } = await publish('# 周末散步\n\n沿着河走。', { on: false });
+  const { note } = await publish('# 周末散步\n\n沿着河走。', { on: false });
   assert.equal(note.title, '周末散步');
   assert.ok(!('content' in note));
-  assert.equal(ids.captionNote.textContent, '');
 });
 test('正文去掉排版符号，标题不重复，保留段落、换行与话题', async () => {
   const { note } = await publish('# 周末散步\n\n## 桥边\n第一行\n第二行有**重点**和`代码`\n\n> 引用一\n> 引用二\n\n- 甲\n- 乙\n\n---\n### 小节\n见[链接](https://a.b) #散步 3 * 4');
@@ -84,7 +83,7 @@ test('超过 1000 字在句末截断并提示，没有句号时不切开表情',
   let { note, ids } = await publish('# 长文\n\n' + sentence.repeat(120));
   assert.ok(note.content.length <= 1000 && note.content.length > 900);
   assert.ok(note.content.endsWith('。'));
-  assert.equal(ids.captionNote.textContent, '超过 1000 字，只带前 ' + note.content.length + ' 字');
+  assert.equal(ids.limitHint.textContent, '正文超过 1000 字，只带前 ' + note.content.length + ' 字');
   ({ note } = await publish('# 长文\n\n甲' + '🌱'.repeat(700)));
   assert.equal(note.content.length, 999);
   assert.ok(note.content.isWellFormed());
@@ -92,9 +91,8 @@ test('超过 1000 字在句末截断并提示，没有句号时不切开表情',
   assert.equal(note.content.length, 1000);
 });
 test('只有标题时不传空正文', async () => {
-  const { note, ids } = await publish('# 只有标题');
+  const { note } = await publish('# 只有标题');
   assert.ok(!('content' in note));
-  assert.equal(ids.captionNote.textContent, '没有可带入的正文');
 });
 test('记住开关，下次打开自动恢复，读取失败不影响发布', async () => {
   const { writes } = await publish('正文');
