@@ -549,19 +549,51 @@
       dismissReward();
     }
   }
+  // XZT-CAPSULE-001 Share the host capsule's row. Older hosts keep content below their buttons.
+  const root = document.documentElement;
+  function alignTop(info) {
+    if (!info) return;
+    const buttons = info.menuButtons || {};
+    const visible = r => r && r.width > 0 && r.height > 0;
+    const capsule = visible(buttons.capsule) && buttons.capsule;
+    const safe = Math.max((info.safeArea && info.safeArea.top) || 0, info.statusBarHeight || 0);
+    const top = capsule ? Math.max(0, (capsule.top + capsule.bottom) / 2 - 22) :
+      [buttons.back, buttons.me, buttons.share].filter(visible).reduce((n, r) => Math.max(n, r.bottom), safe);
+    if (!Number.isFinite(top) || !(top || capsule)) return;
+    const width = info.windowWidth || window.innerWidth;
+    root.classList.toggle('capsule', Boolean(capsule));
+    root.style.setProperty('--content-top', top + 'px');
+    root.style.setProperty('--bar-right', (capsule ? Math.max(0, width - capsule.left) + 8 : 0) + 'px');
+    root.style.setProperty('--capsule-edge', (capsule ? Math.max(12, width - capsule.right) : 12) + 'px');
+    preview();
+  }
   async function safeArea() {
     if (!available('getWindowInfo') || olderThan(9490)) return;
-    try {
-      const info = await call('getWindowInfo', {});
-      const buttons = info.menuButtons || {};
-      const visible = r => r && r.width > 0 && r.height > 0;
-      const rects = visible(buttons.capsule) ? [buttons.capsule] :
-        [buttons.back, buttons.me, buttons.share].filter(visible);
-      const top = rects.reduce((n, r) => Math.max(n, r.bottom), Math.max((info.safeArea && info.safeArea.top) || 0, info.statusBarHeight || 0));
-      if (!Number.isFinite(top) || !top) return;
-      document.documentElement.style.setProperty('--content-top', top + 'px');
-      preview();
-    } catch (error) { /* 保留 CSS 安全区 */ }
+    try { alignTop(await call('getWindowInfo', {})); }
+    catch (error) { /* 保留 CSS 安全区 */ }
+  }
+  // XZT-KEYBOARD-001 A keyboard shrinks some WebViews. Only a real window change may relayout the page.
+  let pageWidth = 0, pageHeight = 0, resettle;
+  function fitViewport(first) {
+    if (!root || !root.style) return;
+    clearTimeout(resettle);
+    const typing = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+    const apply = () => {
+      pageWidth = window.innerWidth;
+      pageHeight = window.innerHeight;
+      root.style.setProperty('--app-height', pageHeight + 'px');
+      root.classList.toggle('short', pageHeight <= 720);
+      safeArea();
+    };
+    if (first === true) {
+      const env = window.xhs && window.xhs.launchOptions && window.xhs.launchOptions.miniToolEnv;
+      try { alignTop(env && env.windowInfo); } catch (error) { /* 等接口返回 */ }
+      return apply();
+    }
+    if (window.innerWidth !== pageWidth || window.innerHeight > pageHeight) return apply();
+    if (window.innerHeight < pageHeight && !typing) resettle = setTimeout(() => {
+      if (window.innerHeight !== pageHeight) apply();
+    }, 500);
   }
   let statusTimer;
   async function deliver(publish) {
@@ -676,58 +708,92 @@
   source.addEventListener('input', () => updateThumb(false));
   if (window.ResizeObserver) new ResizeObserver(()=>updateThumb(false)).observe(source);
 
-  // Animate an empty paper surface between the actual bounds. The textarea
-  // gets its final size and keyboard focus immediately, without scaling glyphs.
-  let morphs = [];
-  function morphEditor(before, on) {
-    const after = composer.getBoundingClientRect();
-    const paper = byId('editSurface');
-    const full = on ? after : before;
-    const options = {duration:220,easing:ease};
-    const bounds = r => ({
-      transform:'translate('+r.left+'px,'+r.top+'px) scale('+r.width/full.width+','+r.height/full.height+')',
-      borderRadius:r===full ? '0px' : '12px'
-    });
-    paper.style.width = full.width+'px';
-    paper.style.height = full.height+'px';
-    const delta = (before.top-after.top)*.35;
-    morphs = [
-      paper.animate([bounds(before),bounds(after)],options),
-      composer.animate([{opacity:0,transform:'translateY('+delta+'px)'},
-                        {opacity:1,transform:'translateY(0)'}],options)
+  // XZT-EDIT-002 The sheet grows out of the box while its text stays opaque and unscaled.
+  // Closing keeps the full-screen layout until the sheet has shrunk back into place.
+  const space = byId('composerSpace'), tools = finish.parentNode;
+  let settle = null;
+  const frame = () => ({
+    box: composer.getBoundingClientRect(),
+    text: source.getBoundingClientRect().top - source.scrollTop
+  });
+  function morphEditor(before, after, on, done) {
+    const full = (on ? after : before).box, small = (on ? before : after).box;
+    const edge = n => Math.max(0,n) + 'px';
+    const clip = 'inset(' + [small.top-full.top, full.right-small.right, full.bottom-small.bottom, small.left-full.left]
+      .map(edge).join(' ') + ' round 12px)';
+    const shift = 'translateY(' + (on ? before.text-after.text : after.text-before.text) + 'px)';
+    const options = { duration:280, easing:ease, fill:'both' };
+    const run = (node, from, to) => node.animate(on ? [from,to] : [to,from], options);
+    document.body.classList.add('morphing');
+    const animations = [
+      run(composer, { clipPath:clip }, { clipPath:'inset(0px 0px 0px 0px round 0px)' }),
+      run(source, { transform:shift }, { transform:'translateY(0px)' }),
+      run(tools, { opacity:0 }, { opacity:1 })
     ];
-    for (const node of editor.children) {
-      if (node===composer) continue;
-      morphs.push(node.animate(on ? [{opacity:1},{opacity:0}] : [{opacity:0},{opacity:1}],options));
-    }
+    const finishMorph = settle = () => {
+      settle = null;
+      animations.forEach(animation => animation.cancel());
+      document.body.classList.remove('morphing');
+      if (done) done();
+    };
+    Promise.all(animations.map(animation => animation.finished))
+      .then(() => { if (settle === finishMorph) finishMorph(); }, () => {});
   }
 
+  function layoutEditor(on) {
+    if (on) space.style.height = composer.offsetHeight + 'px';
+    space.hidden = !on;
+    document.body.classList.toggle('editing', on);
+    if (!on) source.style.maxWidth = '';
+  }
   function setExpanded(on) {
     if (busy || expanded === on) return;
-    const before = motionOK() ? composer.getBoundingClientRect() : null;
-    morphs.forEach(animation => animation.cancel());
-    morphs = [];
+    if (settle) settle();
     const { selectionStart, selectionEnd, selectionDirection } = source;
-    const position = textPosition();
-    if (on) { editorScroll = window.scrollY; lastScroll = position; }
-    else source.blur();
-    expanded = on;
-    expand.hidden = on;
-    finish.hidden = !on;
+    const position = textPosition(), scroll = source.scrollTop;
+    const before = motionOK() ? frame() : null;
     expand.setAttribute('aria-expanded', String(on));
-    document.body.classList.toggle('editing', on);
-    for (const child of editor.children) if (child !== composer) child.inert = on;
-    fitEditor();
-    if (on) source.focus({ preventScroll: true });
-    else {
-      source.style.maxWidth = '';
+    if (on) {
+      editorScroll = window.scrollY;
+      lastScroll = position;
+      layoutEditor(true);
+      expanded = true;
+      expand.hidden = true;
+      finish.hidden = false;
+      for (const child of editor.children) if (child !== composer) child.inert = true;
+      fitEditor();
+      source.focus({ preventScroll: true });
+      source.setSelectionRange(selectionStart,selectionEnd,selectionDirection);
+      restoreText(position);
+      countText();
+      if (before) morphEditor(before,frame(),true);
+      return;
+    }
+    // The selection survives blur. Setting it again could reopen the iOS keyboard.
+    source.blur();
+    expanded = false;
+    finish.hidden = true;
+    const close = () => {
+      layoutEditor(false);
+      expand.hidden = false;
+      for (const child of editor.children) child.inert = false;
       expand.focus({ preventScroll: true });
       window.scrollTo(0,editorScroll);
-    }
-    source.setSelectionRange(selectionStart,selectionEnd,selectionDirection);
+      restoreText(position);
+      countText();
+      if (before) tools.animate([{opacity:0},{opacity:1}],{duration:140,easing:'ease-out'});
+    };
+    if (!before) return close();
+    // Measure the resting place in the same task, before anything is painted.
+    const width = source.style.maxWidth;
+    layoutEditor(false);
+    window.scrollTo(0,editorScroll);
     restoreText(position);
-    countText();
-    if (before) morphEditor(before,on);
+    const after = frame();
+    layoutEditor(true);
+    source.style.maxWidth = width;
+    source.scrollTop = scroll;
+    morphEditor(before,after,false,close);
   }
   source.addEventListener('input', event => {
     if (event && event.inputType === 'insertFromPaste') moveCrane('nod');
@@ -812,8 +878,8 @@
     if (event.key === 'Escape') dismissReward();
   });
   reward.addEventListener('click', rewardAuthor);
-  window.addEventListener('resize', () => { preview(); safeArea(); });
-  safeArea();
+  window.addEventListener('resize', () => { preview(); fitViewport(); });
+  fitViewport(true);
   restoreSignature();
   restoreCaption();
   generate.disabled = false;

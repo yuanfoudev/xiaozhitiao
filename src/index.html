@@ -13,7 +13,6 @@
   <script defer src="./app.js"></script>
 </head>
 <body>
-  <div id="editSurface" aria-hidden="true"></div>
   <main>
     <section id="editor">
       <header>
@@ -45,6 +44,7 @@
           <button type="button" id="finishText" class="link" hidden>完成</button>
         </div>
       </div>
+      <div id="composerSpace" hidden></div>
       <h2>风格</h2>
       <div id="themes" class="swatches" role="group" aria-label="风格"></div>
       <div class="settings">
@@ -78,11 +78,11 @@
           </svg>
         </button>
         <h2 class="preview-title">预览</h2>
-        <!-- XZT-REWARD-001 关注仅提示容器常驻入口，不接关注弹窗。 -->
-        <span class="follow-tip"><b>♥</b> 点右上角 <b>···</b> 关注作者</span>
         <span id="pageLabel" hidden aria-hidden="true"></span>
         <span id="count" aria-live="polite" aria-atomic="true"></span>
       </header>
+      <!-- XZT-REWARD-001 关注仅提示容器常驻入口，不接关注弹窗。 -->
+      <span class="follow-tip"><b>♥</b> 点右上角 <b>···</b> 关注作者</span>
       <div id="viewport" aria-label="左右滑动翻页"><div id="track"></div></div>
       <div id="dots" aria-hidden="true"></div>
       <footer>

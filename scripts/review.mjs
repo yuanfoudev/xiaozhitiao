@@ -178,9 +178,9 @@ try {
   await fill('在河边停一会儿。\n'.repeat(65));
   await evaluate('source.scrollTop=source.scrollHeight-source.clientHeight-100;window.nearEnd=source.scrollTop');
   await click('expandText');
-  await wait(270);
+  await wait(360);
   await click('finishText');
-  await wait(270);
+  await wait(360);
   assert.ok(await evaluate('Math.abs(source.scrollTop-nearEnd)<=1'));
   await click('expandText');
   await wait(250);
@@ -189,7 +189,7 @@ try {
   await evaluate('source.scrollTop=source.scrollHeight');
   await wait(120);
   await click('finishText');
-  await wait(250);
+  await wait(360);
   assert.ok(await evaluate('source.scrollHeight-source.clientHeight-source.scrollTop<=2'));
   await fill(body.repeat(3));
   await evaluate('window.originalSource=source;source.setSelectionRange(300,304);source.scrollTop=240');
@@ -197,15 +197,15 @@ try {
   await wait(1100);
   assert.equal(await evaluate('getComputedStyle(scrollThumb).opacity'),'0');
   await click('expandText');
-  assert.ok(await evaluate('composer.getAnimations().some(a=>a.effect.getTiming().duration===220)'));
+  assert.ok(await evaluate('composer.getAnimations().some(a=>a.effect.getTiming().duration===280)'));
   assert.ok(await evaluate('source===originalSource && document.activeElement===source && source.selectionStart===300 && source.selectionEnd===304 && source.scrollTop===240'));
   await size(320,300);
   await until('composer.getBoundingClientRect().height<=301');
   await evaluate('source.setRangeText("改写",300,304,"end");source.dispatchEvent(new Event("input"));source.scrollTop=350');
   await click('finishText');
-  assert.ok(await evaluate('composer.getAnimations().some(a=>a.effect.getTiming().duration===220)'));
+  assert.ok(await evaluate('composer.getAnimations().some(a=>a.effect.getTiming().duration===280)'));
   await size(320,568);
-  await wait(160);
+  await wait(400);
   assert.ok(await evaluate('source.value.slice(300,302)==="改写" && source.selectionEnd===302 && source.scrollTop===350 && finishText.hidden'));
   await evaluate('source.setSelectionRange(source.value.length-2,source.value.length);source.scrollTop=source.scrollHeight');
   await click('expandText');
@@ -217,6 +217,7 @@ try {
   await size(320,568);
   await until('composer.offsetHeight>=565');
   await click('finishText');
+  await wait(360);
   assert.ok(await evaluate(bottomPinned+' && source.value.endsWith("末")'));
   await size(390,844);
   await fill('在河边停一会儿。\n'.repeat(18));
@@ -224,6 +225,7 @@ try {
   await click('expandText');
   await until('source.clientWidth===lineWidth && source.scrollHeight===source.clientHeight');
   await click('finishText');
+  await wait(360);
   assert.ok(await evaluate(bottomPinned+' && source.scrollTop>0'));
   await fill(body);
   await click('generate');
@@ -247,6 +249,60 @@ try {
   await until('result.hidden && !editor.hidden');
   assert.equal(await evaluate('source.value'),body);
   console.log('Scroll thumb, edit, forward and back motion PASS');
+  // XZT-KEYBOARD-001 / XZT-CAPSULE-001 / XZT-EDIT-002
+  await size(390,844);
+  await open('dev/index.dev.html?capsule=1');
+  await fill('在河边停一会儿，看水。\n'.repeat(40));
+  const layout = `JSON.stringify([composer,themes,generate,crane].map(n=>{const r=n.getBoundingClientRect();return [r.top,r.height]}))`;
+  await until('document.documentElement.classList.contains("capsule")');
+  const middle = sel => evaluate(`(r=>Math.round((r.top+r.bottom)/2))(document.querySelector('${sel}').getBoundingClientRect())`);
+  assert.equal(await middle('h1'),67);
+  await shot('capsule_home');
+  const still = await evaluate(layout);
+  for (const id of ['source','nickname']) {
+    if (id==='nickname') await evaluate('authorToggle.checked||authorToggle.click()');
+    const before = await evaluate(layout);
+    if (id==='source') assert.equal(before,still);
+    await evaluate(id+'.focus({preventScroll:true})');
+    await size(390,510);
+    await wait(120);
+    assert.equal(await evaluate(layout),before,id+' keyboard must not move the page');
+    await evaluate(id+'.blur()');
+    await size(390,844);
+    await wait(120);
+    assert.equal(await evaluate(layout),before);
+  }
+  await evaluate('authorToggle.click();source.scrollTop=60');
+  const textTop = 'source.getBoundingClientRect().top-source.scrollTop';
+  for (const id of ['expandText','finishText']) {
+    const from = await evaluate(textTop);
+    await evaluate(`${id}.click();window.held=[composer,source,finishText.parentNode].flatMap(n=>n.getAnimations()).filter(a=>a.effect.getTiming().duration===280);held.forEach(a=>{a.pause();a.currentTime=0})`);
+    assert.ok(Math.abs(await evaluate(textTop)-from)<1.5,id+' text must start where it was');
+    assert.equal(await evaluate('getComputedStyle(composer).opacity+getComputedStyle(source).opacity'),'11');
+    for (const at of [40,90,160]) {
+      await evaluate('held.forEach(a=>{a.currentTime='+at+'})');
+      await shot('morph_'+id+'_'+at);
+    }
+    await evaluate('held.forEach(a=>{a.currentTime=279.9})');
+    const last = await evaluate(textTop);
+    await evaluate('held.forEach(a=>a.play())');
+    await until('!document.body.classList.contains("morphing")');
+    assert.ok(Math.abs(await evaluate(textTop)-last)<1.5,id+' text must not jump at the end');
+    if (id==='expandText') {
+      assert.equal(await middle('#finishText'),67);
+      assert.ok(await evaluate('finishText.getBoundingClientRect().right<=291'));
+      await shot('capsule_edit');
+    }
+  }
+  assert.equal(await evaluate(layout),still);
+  await click('generate');
+  await until('!result.hidden && !save.disabled');
+  await wait(320);
+  assert.equal(await middle('#back'),67);
+  assert.equal(await middle('.preview-title'),67);
+  await shot('capsule_result');
+  await click('back');
+  console.log('Keyboard, capsule row and editor morph PASS');
   await evaluate('localStorage.clear()');
   await open('dev/index.dev.html');
   await fill('给未来的自己写一张纸条。\n\n记下今天路过的小巷，\n窗边的光，还有刚读完的那本书。\n下次翻到这一页，会想起什么？');
@@ -642,9 +698,9 @@ print(renderer.render_markdown_file(Path('fixtures/sample_long.md'), opts)['page
     for (const width of [320,390]) {
       await size(width,844);
       assert.ok(await evaluate(`(()=>{
-        const tip=document.querySelector("#result header .follow-tip"), r=tip.getBoundingClientRect();
-        return r.left>=back.getBoundingClientRect().right && Math.abs(r.left+r.right-innerWidth)<1 &&
-          r.height<=32 && r.width>0 && getComputedStyle(tip).fontSize==="13px" &&
+        const tip=document.querySelector("#result .follow-tip"), r=tip.getBoundingClientRect();
+        return r.right<=innerWidth-11 && r.top>=back.getBoundingClientRect().bottom-1 &&
+          r.height<=24 && r.width>0 && getComputedStyle(tip).fontSize==="12px" &&
           tip.textContent==="♥ 点右上角 ··· 关注作者" && tip.tabIndex===-1;
       })()`));
     }

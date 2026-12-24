@@ -29,4 +29,13 @@
       return { errMsg: 'rewardAuthor:ok' };
     }
   } };
+  // ?capsule=1 simulates the 9.55+ host capsule with documented fields only.
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('capsule')) {
+    window.xhs.miniTool.getWindowInfo = async () => ({
+      windowWidth: innerWidth, windowHeight: innerHeight, statusBarHeight: 47,
+      safeArea: { left: 0, top: 47, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight-47 },
+      menuButtons: { back: null, me: null, share: null,
+        capsule: { left: innerWidth-99, top: 51, right: innerWidth-12, bottom: 83, width: 87, height: 32 } }
+    });
+  }
 }());

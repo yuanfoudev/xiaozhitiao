@@ -48,7 +48,7 @@ function createHarness(options = {}) {
   }
 
   const document = {
-    documentElement: { style: { setProperty() {} } },
+    documentElement: { style: { setProperty() {} }, classList: { toggle() {} } },
     getElementById(id) { return ids[id] ||= element(id); },
     createTextNode: String,
     createElement(tag) {

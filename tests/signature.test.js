@@ -49,7 +49,7 @@ function createHarness(options = {}) {
 
   let canvasCount = 0;
   const document = {
-    documentElement: { style: { setProperty() {} } },
+    documentElement: { style: { setProperty() {} }, classList: { toggle() {} } },
     getElementById(id) { return ids[id] ||= element(id); },
     createTextNode: String,
     createElement(tag) {
