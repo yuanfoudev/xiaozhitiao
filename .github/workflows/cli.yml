@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [Brave Browser, Google Chrome, Microsoft Edge, Chromium]
+        browser: [Google Chrome, Microsoft Edge, Chromium]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,7 +31,6 @@ jobs:
             case "$BROWSER" in
               "Google Chrome") brew install --cask google-chrome ;;
               "Microsoft Edge") brew install --cask microsoft-edge ;;
-              "Brave Browser") brew install --cask brave-browser ;;
               Chromium)
                 npx --yes @puppeteer/browsers install chromium@latest --path "$RUNNER_TEMP/browser"
                 app=$(find "$RUNNER_TEMP/browser" -name Chromium.app -maxdepth 5 | head -1)

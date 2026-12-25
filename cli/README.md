@@ -4,7 +4,7 @@
 
 ### 安装
 
-需要 macOS，以及 Chrome、Edge、Brave、Chromium、EgoLite 中的任意一个浏览器。用 Homebrew 安装：
+需要 macOS，以及 Chrome、Edge、Chromium、EgoLite 中的任意一个浏览器。用 Homebrew 安装：
 
 ```sh
 brew install yuanfoudev/tap/xiaozhitiao
@@ -13,7 +13,7 @@ xiaozhitiao 文章.md --theme 备忘录
 
 也可以直接运行仓库代码，需要 Python 3.10 或更高版本，无需第三方包。下文的 `python3 cli/render.py` 都可以换成 `xiaozhitiao`。
 
-程序在应用程序目录里依次查找 EgoLite、Chrome、Edge、Brave 和 Chromium，用找到的第一个，与系统默认浏览器无关。Safari 和 Firefox 不能用来出图。装在别处时，用环境变量 `EGO_LITE_PATH` 指定可执行文件。每次运行都使用临时浏览器资料，不读取你的登录信息和浏览记录。
+程序在应用程序目录里依次查找 EgoLite、Chrome、Edge 和 Chromium，用找到的第一个，与系统默认浏览器无关。Safari 和 Firefox 不能用来出图。装在别处时，用环境变量 `EGO_LITE_PATH` 指定可执行文件。每次运行都使用临时浏览器资料，不读取你的登录信息和浏览记录。
 
 运行仓库代码时，请保留 `src/` 和 `cli/` 目录。命令行与手机端共用 `src/assets/fonts/` 中的 Noto Serif SC，正文、引用和昵称用 Medium，标题用 Bold。子集缺字时由系统字体补齐，字体文件缺失或损坏时停止出图。
 

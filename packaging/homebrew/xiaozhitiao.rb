@@ -19,7 +19,7 @@ class Xiaozhitiao < Formula
   def caveats
     <<~EOS
       Drawing needs one Chromium-based browser in Applications:
-      Google Chrome, Microsoft Edge, Brave, Chromium or EgoLite.
+      Google Chrome, Microsoft Edge, Chromium or EgoLite.
     EOS
   end
 

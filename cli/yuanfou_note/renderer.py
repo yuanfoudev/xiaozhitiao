@@ -22,7 +22,7 @@ from . import theme
 BROWSERS = (
     "/Applications/ego lite.app/Contents/MacOS/ego lite",
     *(f"{folder}/{name}.app/Contents/MacOS/{name}"
-      for name in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium")
+      for name in ("Google Chrome", "Microsoft Edge", "Chromium")
       for folder in ("/Applications", os.path.expanduser("~/Applications"))),
 )
 
