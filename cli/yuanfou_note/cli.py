@@ -28,53 +28,65 @@ def _default_prefix(md_path: Path) -> str:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="xiaozhitiao",
-        description="小纸条本地渲染与小红书 3:4 长文智能切片工具",
+        usage="xiaozhitiao FILE [options]\n       xiaozhitiao help",
+        description="Turn a text file into image cards, one long image, covers or a PDF.",
+        epilog="""examples:
+  xiaozhitiao note.txt                               3:4 cards, saved in ./out
+  xiaozhitiao note.txt --theme dark                  pick another style
+  xiaozhitiao note.txt --mode long                   one long image
+  xiaozhitiao note.txt --mode cover --covers 1:1,16:9
+  xiaozhitiao note.txt --format pdf                  one PDF with bookmarks
+
+Drawing needs Chrome, Edge, Chromium or EgoLite in Applications.
+Everything runs on this Mac. Full guide: https://github.com/yuanfoudev/xiaozhitiao""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        add_help=False,
     )
-    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    ap.add_argument("input", help="输入 Markdown 文件路径")
-    ap.add_argument("--theme", choices=[*theme.THEMES, *theme.LABELS], default=theme.DEFAULT_THEME,
-                    metavar="样式", help="样式，中英文名都可以："
-                    + "、".join(f"{en}={zh}" for zh, en in theme.LABELS.items()) + "。默认 paper")
-    ap.add_argument(
-        "--mode",
-        choices=["slice", "long", "cover"],
-        default="slice",
-        help="slice=3:4 智能分页切片（默认，适配小红书）；long=单张自适应长图；cover=多比例封面",
-    )
-    ap.add_argument(
-        "--density",
-        choices=["compact", "original"],
-        default="compact",
-        help="compact=小红书 3:4 舒适密度（默认，横排头）；original=大字竖排头",
-    )
-    ap.add_argument(
-        "--size",
-        default="1080x1440",
-        help="目标像素尺寸（默认 1080x1440 小红书高清 3:4；可选 750x1000 或 1125x1500）",
-    )
-    ap.add_argument("--covers", help="封面比例，逗号分隔，默认 1:1,3:4,2.35:1")
-    ap.add_argument("--cover-page", type=int, default=1, help="封面取自第几张分页图卡，默认第 1 张")
-    ap.add_argument("--cover-style", type=Path, help="可选的自定义封面样式 JSON")
-    ap.add_argument("--format", choices=["png", "pdf"], default="png", help="默认 PNG，分页模式可选 PDF 合册")
-    ap.add_argument("--pdf-credit", action="store_true", help="在 PDF 末页显示小纸条项目链接")
-    ap.add_argument("--out-dir", default=DEFAULT_OUT_DIR, help="输出目录（默认 out，可由本机配置覆盖）")
-    ap.add_argument("--prefix", default="", help="输出文件名前缀（英文下划线；默认自动生成带日期前缀）")
-    ap.add_argument("--author", help="顶部作者名（优先于 frontmatter）")
-    ap.add_argument("--subtitle", default="", help="作者名下方副标（可选）")
-    ap.add_argument("--title", default="", help="首张大标题（留空则自动取首行 H1，无 H1 则按卡片 1 无标题渲染）")
-    ap.add_argument("--footer", default="", help="末页落款文字（可选）")
-    ap.add_argument(
-        "--avatar",
-        help="头像选择：本机预设名、none（隐藏）或本地图片路径",
-    )
-    ap.add_argument("--remote-images", action="store_true",
-                    help="本次允许请求公网图片及跳转地址，HTTP 为明文，需安装 Node.js")
-    ap.add_argument("--keep-tmp", action="store_true", help="保留临时 HTML、素材和 trace.json 便于排查")
+    ap.add_argument("input", metavar="FILE", help="text or Markdown file to draw")
+
+    out = ap.add_argument_group("output")
+    out.add_argument("--theme", choices=[*theme.THEMES, *theme.LABELS], default=theme.DEFAULT_THEME,
+                     metavar="STYLE", help=", ".join(theme.THEMES) + " (default: paper)")
+    out.add_argument("--mode", choices=["slice", "long", "cover"], default="slice",
+                     help="slice: pages (default); long: one tall image; cover: cover images")
+    out.add_argument("--format", choices=["png", "pdf"], default="png",
+                     help="png (default) or a single pdf, pages only")
+    out.add_argument("--size", default="1080x1440", metavar="WxH", help="page size in pixels (default: 1080x1440)")
+    out.add_argument("--density", choices=["compact", "original"], default="compact",
+                     help="original: larger text and a stacked header, for paper and teal")
+    out.add_argument("--out-dir", default=DEFAULT_OUT_DIR, metavar="DIR", help="where to save files (default: out)")
+    out.add_argument("--prefix", default="", metavar="NAME", help="file name prefix (default: input name and date)")
+
+    sign = ap.add_argument_group("title and signature")
+    sign.add_argument("--title", default="", help="title of the first page (default: the first heading)")
+    sign.add_argument("--author", help="name shown on the card")
+    sign.add_argument("--avatar", metavar="IMAGE", help="image path, a saved preset, or none")
+    sign.add_argument("--subtitle", default="", metavar="TEXT", help="line below the name")
+    sign.add_argument("--footer", default="", metavar="TEXT", help="closing line on the last page")
+
+    cover = ap.add_argument_group("covers, with --mode cover")
+    cover.add_argument("--covers", metavar="RATIOS",
+                       help="1:1, 3:4, 4:3, 9:16, 16:9, 2.35:1, comma separated (default: 1:1,3:4,2.35:1)")
+    cover.add_argument("--cover-page", type=int, default=1, metavar="N", help="page to use as the cover (default: 1)")
+    cover.add_argument("--cover-style", type=Path, metavar="JSON", help="custom colors and font, for paper and teal")
+
+    more = ap.add_argument_group("more")
+    more.add_argument("--remote-images", action="store_true",
+                      help="allow downloading images linked in the text (needs Node.js)")
+    more.add_argument("--pdf-credit", action="store_true", help="add a project link to the last PDF page")
+    more.add_argument("--keep-tmp", action="store_true", help="keep temporary files for debugging")
+    more.add_argument("--version", action="version", version=f"%(prog)s {__version__}", help="show the version")
+    more.add_argument("-h", "--help", action="help", help="show this help")
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = build_parser()
+    argv = sys.argv[1:] if argv is None else argv
+    # A file really named "help" still wins.
+    if not argv or (argv == ["help"] and not Path("help").is_file()):
+        ap.print_help()
+        return 0
     args = ap.parse_args(argv)
     md_path = Path(os.path.expanduser(args.input)).resolve()
     prefix = args.prefix.strip() or _default_prefix(md_path)

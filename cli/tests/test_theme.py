@@ -1,4 +1,5 @@
 """XZT-CLI-THEME-001 / XZT-CLI-BROWSER-001."""
+import io
 import os
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from yuanfou_note import renderer, theme
-from yuanfou_note.cli import build_parser
+from yuanfou_note.cli import build_parser, main
 from yuanfou_note.renderer import RenderError, RenderOptions, render_markdown_text
 
 RICH = "# 标题\n\n正文**粗体**\n\n1. 一\n\n- 二\n\n### 小节\n\n> 引用\n\n```\ncode\n```"
@@ -20,6 +21,16 @@ class TestThemeOptions(unittest.TestCase):
             key = renderer._theme_key(RenderOptions(theme=label))
             self.assertEqual(key, renderer._theme_key(RenderOptions(theme=name)))
         self.assertEqual(set(theme.LABELS.values()), set(theme.THEMES))
+
+    def test_help_is_english(self):
+        shown = []
+        for argv in ([], ["help"]):
+            with patch("sys.stdout", new=io.StringIO()) as out:
+                self.assertEqual(main(argv), 0)
+            shown.append(out.getvalue())
+        self.assertEqual(shown[0], shown[1])
+        self.assertIn("xiaozhitiao note.txt --mode long", shown[0])
+        self.assertNotRegex(shown[0], r"[\u3000-\u9fff]")
 
     def test_unsupported_combinations(self):
         for kwargs in (dict(theme="unknown"), dict(theme="dark", density="original"),

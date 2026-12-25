@@ -2,7 +2,7 @@
 class Xiaozhitiao < Formula
   desc "Turn Markdown into image cards, long images, covers and PDF booklets"
   homepage "https://github.com/yuanfoudev/xiaozhitiao"
-  url "https://github.com/yuanfoudev/xiaozhitiao/archive/refs/tags/cli-v0.2.0.tar.gz"
+  url "https://github.com/yuanfoudev/xiaozhitiao/archive/refs/tags/cli-v0.2.1.tar.gz"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license all_of: ["MIT", "OFL-1.1"]
 
