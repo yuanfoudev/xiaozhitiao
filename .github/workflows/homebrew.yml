@@ -1,0 +1,71 @@
+name: Homebrew install on a clean Mac
+
+on:
+  push:
+    branches: ["cli-*"]
+    paths: ["packaging/homebrew/**", ".github/workflows/homebrew.yml", "cli/**", "src/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v4
+      # A throwaway tap on this machine. Nothing is published.
+      - name: Install from a local tap
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' cli/yuanfou_note/__init__.py)
+          archive="$RUNNER_TEMP/xiaozhitiao-$version.tar.gz"
+          git archive --prefix="xiaozhitiao-$version/" -o "$archive" HEAD
+          sum=$(shasum -a 256 "$archive" | cut -d' ' -f1)
+          brew tap-new --no-git yuanfoudev/tap
+          formula="$(brew --repository yuanfoudev/tap)/Formula/xiaozhitiao.rb"
+          cp packaging/homebrew/xiaozhitiao.rb "$formula"
+          brew style yuanfoudev/tap/xiaozhitiao
+          sed -i '' -e "s|^  url .*|  url \"file://$archive\"|" -e "s|^  sha256 .*|  sha256 \"$sum\"|" "$formula"
+          brew install yuanfoudev/tap/xiaozhitiao
+          brew test yuanfoudev/tap/xiaozhitiao
+          [ "$(xiaozhitiao --version)" = "xiaozhitiao $version" ]
+      - name: Use it from an unrelated folder
+        run: |
+          mkdir "$RUNNER_TEMP/我的 笔记" && cd "$RUNNER_TEMP/我的 笔记"
+          cp "$GITHUB_WORKSPACE/fixtures/sample_long.md" 文章.md
+          xiaozhitiao 文章.md --prefix default
+          xiaozhitiao 文章.md --theme 备忘录 --prefix notes > /dev/null
+          xiaozhitiao 文章.md --mode long --theme dark --prefix long > /dev/null
+          xiaozhitiao 文章.md --mode cover --covers 1:1,3:4 --prefix cover > /dev/null
+          xiaozhitiao 文章.md --format pdf --prefix book > /dev/null
+          ls out
+          # The installed copy draws the same cards as the repository.
+          for n in 1 2 3; do cmp "out/default_0$n.png" "$GITHUB_WORKSPACE/docs/walk_0$n.png"; done
+          pids=()
+          for n in 1 2 3 4; do xiaozhitiao 文章.md --prefix "batch$n" > /dev/null & pids+=($!); done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          for n in 1 2 3 4; do cmp out/default_01.png "out/batch${n}_01.png"; done
+      - name: Settings survive a reinstall
+        run: |
+          mkdir -p ~/.config/xiaozhitiao
+          printf '{"author":"河边散步的人","out_dir":"%s/cards"}' "$RUNNER_TEMP" > ~/.config/xiaozhitiao/config.json
+          xiaozhitiao fixtures/sample_long.md --prefix before > /dev/null
+          brew reinstall yuanfoudev/tap/xiaozhitiao
+          xiaozhitiao fixtures/sample_long.md --prefix after > /dev/null
+          cmp "$RUNNER_TEMP/cards/before_01.png" "$RUNNER_TEMP/cards/after_01.png"
+          ! cmp -s "$RUNNER_TEMP/cards/after_01.png" docs/walk_01.png
+      - name: Without a browser it says what to install
+        run: |
+          for name in "Google Chrome" "Microsoft Edge" "Brave Browser" Chromium; do sudo rm -rf "/Applications/$name.app"; done
+          if xiaozhitiao fixtures/sample_long.md --prefix none 2> error.txt; then exit 1; fi
+          cat error.txt
+          grep -q "请安装 Google Chrome" error.txt
+      - name: Uninstall leaves no command behind
+        run: |
+          brew uninstall yuanfoudev/tap/xiaozhitiao
+          hash -r
+          if command -v xiaozhitiao; then exit 1; fi

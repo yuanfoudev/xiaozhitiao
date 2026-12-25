@@ -3,6 +3,7 @@ name: CLI on a clean Mac
 on:
   push:
     branches: ["cli-*"]
+    paths: ["cli/**", "src/**", "fixtures/**"]
   workflow_dispatch:
 
 permissions:
