@@ -1,4 +1,4 @@
-English · [简体中文](https://github.com/yuanfoudev/obsidian-xiaozhitiao/blob/main/README.zh-CN.md)
+English · [简体中文](https://github.com/yuanfoudev/obsidian-xiaozhitiao/blob/main/README.zh-CN.md) · [Website](https://xiaozhitiao.happyfou.com/en/)
 
 Copy selected passages as an image or export a long note as a bookmarked PDF in Obsidian Desktop. Layout and export run locally.
 

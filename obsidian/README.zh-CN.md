@@ -1,4 +1,4 @@
-[English](https://github.com/yuanfoudev/obsidian-xiaozhitiao/blob/main/README.md) · 简体中文
+[English](https://github.com/yuanfoudev/obsidian-xiaozhitiao/blob/main/README.md) · 简体中文 · [官网](https://xiaozhitiao.happyfou.com/)
 
 在 Obsidian 桌面版，把选中的几段话复制成图片，或将一篇长笔记导出为带书签的 PDF。排版和导出都在本机完成。
 
