@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xiaozhitiao - Fold your words into little notes</title>
+<meta name="description" content="Turn text into image cards, long images, covers and PDFs. One command to install on your Mac. Also on Xiaohongshu and Obsidian. Free and open source.">
+<link rel="canonical" href="https://xiaozhitiao.happyfou.com/en/">
+<link rel="alternate" hreflang="zh-CN" href="https://xiaozhitiao.happyfou.com/">
+<link rel="alternate" hreflang="en" href="https://xiaozhitiao.happyfou.com/en/">
+<meta name="theme-color" content="#ede6d8">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="Xiaozhitiao">
+<meta property="og:title" content="Xiaozhitiao - Fold your words into little notes">
+<meta property="og:description" content="Turn text into image cards, long images, covers and PDFs. One command to install on your Mac. Also on Xiaohongshu and Obsidian. Free and open source.">
+<meta property="og:url" content="https://xiaozhitiao.happyfou.com/en/">
+<meta property="og:image" content="https://xiaozhitiao.happyfou.com/assets/en/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="128x128" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/touch-icon.png">
+<style>
+@font-face { font-family: "XZT Serif"; font-weight: 700; font-display: swap; src: url(../assets/serif-bold.woff2) format("woff2"); }
+:root {
+  --desk: #ede6d8; --well: #e2d9c7; --ink: #25221d; --soft: #665f53; --brick: #8f3d2c;
+  --w: clamp(150px, 39vw, 250px);
+  --shadow: 0 0 0 .5px rgb(70 52 28 / .18), 0 2px 4px rgb(70 52 28 / .12), 0 18px 34px -14px rgb(70 52 28 / .38);
+}
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--desk); color: var(--ink); font: 400 16px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif; text-align: center; -webkit-font-smoothing: antialiased; }
+/* 宋体只用在大标题和名字上，介绍文字都用苹方 */
+h1, h2, .brand { font-family: "XZT Serif", "Songti SC", serif; }
+img, svg { display: block; }
+ul { list-style: none; padding: 0; }
+a { color: inherit; }
+code { font: 13px/1.6 ui-monospace, Menlo, monospace; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+
+/* 导航条和正文同宽，菜单在正中 */
+.nav { position: sticky; top: 10px; z-index: 20; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: min(1056px, 100% - 40px); min-height: 56px; margin: 10px auto 0; padding: 0 12px; border-radius: 16px; background: #f5efe3; box-shadow: 0 0 0 .5px rgb(70 52 28 / .16), 0 8px 22px -12px rgb(70 52 28 / .35); font-size: 15px; font-weight: 500; }
+.nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; white-space: nowrap; }
+.nav a:hover { color: var(--brick); }
+.brand { justify-self: start; gap: 8px; font-weight: 700; font-size: 18px; }
+.brand img { width: 38px; height: auto; }
+.brand span { display: none; }
+.menu { display: flex; gap: clamp(8px, 3.4vw, 18px); }
+.lang { justify-self: end; display: flex; padding: 3px; border-radius: 11px; background: #e4dbc9; font-size: 13px; }
+.lang a { justify-content: center; min-width: 38px; min-height: 34px; padding: 0 7px; border-radius: 8px; color: var(--soft); }
+.lang [aria-current] { background: #fffdf8; color: var(--ink); box-shadow: 0 1px 3px rgb(70 52 28 / .22); }
+[id] { scroll-margin-top: 92px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+.hero { padding: 28px 20px 30px; overflow: clip; }
+.logo { width: 96px; height: auto; margin-inline: auto; border-radius: 22px; box-shadow: var(--shadow); }
+h1 { margin-top: 20px; font-weight: 700; font-size: clamp(38px, 11vw, 48px); line-height: 1.24; }
+h1 span { display: block; }
+.sub { margin-top: 14px; color: var(--soft); font-size: 17px; }
+
+.install { display: flex; align-items: center; width: fit-content; max-width: 100%; margin: 26px auto 0; padding: 6px 6px 6px 18px; gap: 10px; border-radius: 12px; background: var(--ink); color: #f7f1e4; text-align: left; }
+.install code { font-size: clamp(12px, 3.3vw, 15px); overflow-wrap: anywhere; }
+.install button { display: flex; align-items: center; gap: 6px; flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: #f7f1e4; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s; }
+.install button:hover { background: #fff; }
+.install button:focus-visible { outline-color: #f7f1e4; outline-offset: -5px; }
+.install svg { width: 17px; height: 17px; }
+.need { margin-top: 10px; font-size: 14px; color: var(--soft); }
+
+.places { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin-top: 18px; }
+.places a { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; text-decoration: none; }
+.places a:hover span { text-decoration: underline; text-underline-offset: 6px; }
+.places i { display: grid; place-items: center; width: 26px; height: 26px; }
+.places svg { width: 24px; height: 24px; fill: currentColor; }
+.places b { display: none; font-weight: inherit; }
+.places .xhs { width: 26px; height: 26px; border-radius: 7px; background: var(--ink); color: var(--desk); }
+.places .xhs svg { width: 22px; height: 22px; }
+
+/* 五张成图从中间一叠摊开。只动 transform，由显卡合成，不触发重排 */
+.fan { position: relative; height: calc(var(--w) * 1.62); margin-top: 38px; }
+.fan li { position: absolute; left: 50%; top: 0; width: var(--w); margin-left: calc(var(--w) / -2); z-index: var(--z); transform: translate3d(calc(var(--x) * var(--w) * var(--spread, .62)), calc(var(--y) * var(--w)), 0) rotate(var(--r)); animation: fan .6s cubic-bezier(.22, 1, .36, 1) backwards; }
+.fan img { width: 100%; height: auto; border-radius: 4px; box-shadow: var(--shadow); transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
+@keyframes fan { from { transform: translate3d(0, 28px, 0) rotate(0); } }
+@media (hover: hover) {
+  .fan li:hover { z-index: 9; }
+  .fan li:hover img { transform: translate3d(0, -16px, 0) scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) { .fan li { animation: none; } .fan img { transition: none; } }
+
+main { max-width: 1120px; margin-inline: auto; padding: 40px 20px 0; }
+.caps { display: grid; gap: 12px; margin-top: 44px; }
+.caps li { padding: 20px 22px; border-radius: 14px; background: #f5efe3; box-shadow: 0 0 0 .5px rgb(70 52 28 / .14); text-align: left; }
+.caps h3 { margin: 0; font-size: 17px; }
+.caps p { margin-top: 4px; color: var(--soft); font-size: 14.5px; line-height: 1.65; text-wrap: balance; }
+h2 { font-weight: 700; font-size: 32px; line-height: 1.3; }
+.feats { display: grid; gap: 44px; margin-top: 32px; }
+.show { position: relative; height: 270px; border-radius: 14px; background: #e8e0d1; overflow: hidden; }
+.show img { position: absolute; height: auto; border-radius: 3px; box-shadow: var(--shadow); }
+h3 { margin-top: 16px; font-weight: 600; font-size: 18px; line-height: 1.4; }
+.pages img { width: 34%; top: 38px; }
+.pages img:nth-child(1) { left: 7%; z-index: 3; } .pages img:nth-child(2) { left: 33%; top: 54px; z-index: 2; } .pages img:nth-child(3) { left: 59%; top: 70px; }
+.pdf img { width: 40%; top: 34px; } .pdf img:nth-child(1) { right: 50%; border-radius: 3px 0 0 3px; } .pdf img:nth-child(2) { left: 50%; border-radius: 0 3px 3px 0; }
+.covers img:nth-child(1) { width: 46%; left: 8%; top: 10%; } .covers img:nth-child(2) { width: 24%; left: 30%; top: 56%; } .covers img:nth-child(3) { width: 33%; right: 8%; top: 17%; }
+.long img { width: 48%; left: 26%; top: 30px; }
+.more { margin-top: 44px; font-size: 16px; }
+.more a { display: inline-block; padding: 8px 0; }
+.link { text-decoration-color: var(--brick); text-decoration-thickness: 1.5px; text-underline-offset: 6px; }
+.link:hover { color: var(--brick); }
+
+footer { margin-top: 72px; padding: 44px 20px 16px; background: var(--well); }
+.me { width: 72px; height: 72px; border-radius: 50%; margin-inline: auto; }
+.who { margin-top: 12px; font-weight: 600; font-size: 19px; }
+.bio { color: var(--soft); font-size: 15px; }
+footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 10px; }
+footer nav a { padding: 8px 0; }
+.legal { display: flex; flex-direction: column; align-items: center; gap: 0; max-width: 1056px; margin: 36px auto 0; padding-top: 18px; border-top: 1px solid rgb(70 52 28 / .16); color: var(--soft); font-size: 13px; }
+.legal a { display: inline-block; padding: 8px 0; text-underline-offset: 5px; }
+
+:lang(en) .sub, :lang(en) .bio { text-wrap: balance; }
+@media (max-width: 719px) {
+  :lang(en) h1 { font-size: clamp(30px, 9.6vw, 44px); }
+  :lang(en) .menu { gap: clamp(7px, 3vw, 14px); font-size: 14px; }
+  :lang(en) .places { gap: 4px 14px; }
+  :lang(en) .places a { gap: 6px; font-size: 14px; }
+}
+@media (max-width: 479px) { .nav { display: flex; justify-content: space-between; } .menu a:last-child { display: none; } }
+@media (max-width: 350px) { :lang(en) .menu a:nth-child(3) { display: none; } }
+@media (min-width: 720px) {
+  :root { --w: clamp(230px, 22vw, 330px); }
+  .nav { width: min(1056px, 100% - 64px); top: 14px; margin-top: 14px; padding: 0 16px; font-size: 17px; }
+  .brand span { display: inline; }
+  .lang { font-size: 15px; }
+  .lang a { min-width: 54px; padding: 0 12px; }
+  .menu { gap: 36px; }
+  .hero { padding-top: 40px; }
+  .caps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 56px; }
+  .legal { flex-direction: row; justify-content: space-between; }
+  .fan { --spread: 1; }
+  .places { gap: 4px 30px; }
+  .places b { display: inline; }
+  footer nav { gap: 4px 26px; }
+  .logo { width: 104px; border-radius: 24px; }
+  h1 { font-size: clamp(50px, 5vw, 68px); }
+  .sub { font-size: 19px; }
+  main { padding-inline: 32px; padding-top: 48px; }
+  h2 { font-size: 40px; }
+  .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 52px 32px; margin-top: 40px; }
+  .show { height: clamp(270px, 29vw, 350px); }
+}
+</style>
+</head>
+<body id="top">
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="#top" aria-label="Back to top"><img src="../assets/mark.webp" width="190" height="128" alt=""><span>Xiaozhitiao</span></a>
+  <div class="menu"><a href="#styles">Styles</a><a href="#features">Features</a><a href="https://github.com/yuanfoudev/xiaozhitiao/blob/main/README.md#macos">Docs</a><a href="#author">Author</a></div>
+  <div class="lang"><a href="../" lang="zh-CN" hreflang="zh-CN">中文</a><a href="./" lang="en" hreflang="en" aria-current="page">EN</a></div>
+</nav>
+<header class="hero">
+  <img class="logo" src="../assets/crane.webp" width="400" height="400" alt="Xiaozhitiao logo, an origami crane">
+  <h1><span>Fold your words</span><span>into little notes</span></h1>
+  <p class="sub">Cards, long images, covers and PDFs</p>
+  <div class="install"><code id="cmd">brew install yuanfoudev/tap/xiaozhitiao</code><button type="button" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span aria-live="polite">Copy</span></button></div>
+  <p class="need">Free and open source · Apple silicon Mac</p>
+  <nav class="places" aria-label="Other ways to use it">
+    <a href="https://www.xiaohongshu.com/search_result?keyword=%E5%B0%8F%E7%BA%B8%E6%9D%A1"><i class="xhs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.405 9.879c.002.016.01.02.07.019h.725a.797.797 0 0 0 .78-.972.794.794 0 0 0-.884-.618.795.795 0 0 0-.692.794c0 .101-.002.666.001.777zm-11.509 4.808c-.203.001-1.353.004-1.685.003a2.528 2.528 0 0 1-.766-.126.025.025 0 0 0-.03.014L7.7 16.127a.025.025 0 0 0 .01.032c.111.06.336.124.495.124.66.01 1.32.002 1.981 0 .01 0 .02-.006.023-.015l.712-1.545a.025.025 0 0 0-.024-.036zM.477 9.91c-.071 0-.076.002-.076.01a.834.834 0 0 0-.01.08c-.027.397-.038.495-.234 3.06-.012.24-.034.389-.135.607-.026.057-.033.042.003.112.046.092.681 1.523.787 1.74.008.015.011.02.017.02.008 0 .033-.026.047-.044.147-.187.268-.391.371-.606.306-.635.44-1.325.486-1.706.014-.11.021-.22.03-.33l.204-2.616.022-.293c.003-.029 0-.033-.03-.034zm7.203 3.757a1.427 1.427 0 0 1-.135-.607c-.004-.084-.031-.39-.235-3.06a.443.443 0 0 0-.01-.082c-.004-.011-.052-.008-.076-.008h-1.48c-.03.001-.034.005-.03.034l.021.293c.076.982.153 1.964.233 2.946.05.4.186 1.085.487 1.706.103.215.223.419.37.606.015.018.037.051.048.049.02-.003.742-1.642.804-1.765.036-.07.03-.055.003-.112zm3.861-.913h-.872a.126.126 0 0 1-.116-.178l1.178-2.625a.025.025 0 0 0-.023-.035l-1.318-.003a.148.148 0 0 1-.135-.21l.876-1.954a.025.025 0 0 0-.023-.035h-1.56c-.01 0-.02.006-.024.015l-.926 2.068c-.085.169-.314.634-.399.938a.534.534 0 0 0-.02.191.46.46 0 0 0 .23.378.981.981 0 0 0 .46.119h.59c.041 0-.688 1.482-.834 1.972a.53.53 0 0 0-.023.172.465.465 0 0 0 .23.398c.15.092.342.12.475.12l1.66-.001c.01 0 .02-.006.023-.015l.575-1.28a.025.025 0 0 0-.024-.035zm-6.93-4.937H3.1a.032.032 0 0 0-.034.033c0 1.048-.01 2.795-.01 6.829 0 .288-.269.262-.28.262h-.74c-.04.001-.044.004-.04.047.001.037.465 1.064.555 1.263.01.02.03.033.051.033.157.003.767.009.938-.014.153-.02.3-.06.438-.132.3-.156.49-.419.595-.765.052-.172.075-.353.075-.533.002-2.33 0-4.66-.007-6.991a.032.032 0 0 0-.032-.032zm11.784 6.896c0-.014-.01-.021-.024-.022h-1.465c-.048-.001-.049-.002-.05-.049v-4.66c0-.072-.005-.07.07-.07h.863c.08 0 .075.004.075-.074V8.393c0-.082.006-.076-.08-.076h-3.5c-.064 0-.075-.006-.075.073v1.445c0 .083-.006.077.08.077h.854c.075 0 .07-.004.07.07v4.624c0 .095.008.084-.085.084-.37 0-1.11-.002-1.304 0-.048.001-.06.03-.06.03l-.697 1.519s-.014.025-.008.036c.006.01.013.008.058.008 1.748.003 3.495.002 5.243.002.03-.001.034-.006.035-.033v-1.539zm4.177-3.43c0 .013-.007.023-.02.024-.346.006-.692.004-1.037.004-.014-.002-.022-.01-.022-.024-.005-.434-.007-.869-.01-1.303 0-.072-.006-.071.07-.07l.733-.003c.041 0 .081.002.12.015.093.025.16.107.165.204.006.431.002 1.153.001 1.153zm2.67.244a1.953 1.953 0 0 0-.883-.222h-.18c-.04-.001-.04-.003-.042-.04V10.21c0-.132-.007-.263-.025-.394a1.823 1.823 0 0 0-.153-.53 1.533 1.533 0 0 0-.677-.71 2.167 2.167 0 0 0-1-.258c-.153-.003-.567 0-.72 0-.07 0-.068.004-.068-.065V7.76c0-.031-.01-.041-.046-.039H17.93s-.016 0-.023.007c-.006.006-.008.012-.008.023v.546c-.008.036-.057.015-.082.022h-.95c-.022.002-.028.008-.03.032v1.481c0 .09-.004.082.082.082h.913c.082 0 .072.128.072.128V11.19s.003.117-.06.117h-1.482c-.068 0-.06.082-.06.082v1.445s-.01.068.064.068h1.457c.082 0 .076-.006.076.079v3.225c0 .088-.007.081.082.081h1.43c.09 0 .082.007.082-.08v-3.27c0-.029.006-.035.033-.035l2.323-.003c.098 0 .191.02.28.061a.46.46 0 0 1 .274.407c.008.395.003.79.003 1.185 0 .259-.107.367-.33.367h-1.218c-.023.002-.029.008-.028.033.184.437.374.871.57 1.303a.045.045 0 0 0 .04.026c.17.005.34.002.51.003.15-.002.517.004.666-.01a2.03 2.03 0 0 0 .408-.075c.59-.18.975-.698.976-1.313v-1.981c0-.128-.01-.254-.034-.38 0 .078-.029-.641-.724-.998z"/></svg></i><span>Xiaohongshu</span></a>
+    <a href="https://community.obsidian.md/plugins/xiaozhitiao"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.355 18.538a68.967 68.959 0 0 0 1.858-2.954.81.81 0 0 0-.062-.9c-.516-.685-1.504-2.075-2.042-3.362-.553-1.321-.636-3.375-.64-4.377a1.707 1.707 0 0 0-.358-1.05l-3.198-4.064a3.744 3.744 0 0 1-.076.543c-.106.503-.307 1.004-.536 1.5-.134.29-.29.6-.446.914l-.31.626c-.516 1.068-.997 2.227-1.132 3.59-.124 1.26.046 2.73.815 4.481.128.011.257.025.386.044a6.363 6.363 0 0 1 3.326 1.505c.916.79 1.744 1.922 2.415 3.5zM8.199 22.569c.073.012.146.02.22.02.78.024 2.095.092 3.16.29.87.16 2.593.64 4.01 1.055 1.083.316 2.198-.548 2.355-1.664.114-.814.33-1.735.725-2.58l-.01.005c-.67-1.87-1.522-3.078-2.416-3.849a5.295 5.295 0 0 0-2.778-1.257c-1.54-.216-2.952.19-3.84.45.532 2.218.368 4.829-1.425 7.531zM5.533 9.938c-.023.1-.056.197-.098.29L2.82 16.059a1.602 1.602 0 0 0 .313 1.772l4.116 4.24c2.103-3.101 1.796-6.02.836-8.3-.728-1.73-1.832-3.081-2.55-3.831zM9.32 14.01c.615-.183 1.606-.465 2.745-.534-.683-1.725-.848-3.233-.716-4.577.154-1.552.7-2.847 1.235-3.95.113-.235.223-.454.328-.664.149-.297.288-.577.419-.86.217-.47.379-.885.46-1.27.08-.38.08-.72-.014-1.043-.095-.325-.297-.675-.68-1.06a1.6 1.6 0 0 0-1.475.36l-4.95 4.452a1.602 1.602 0 0 0-.513.952l-.427 2.83c.672.59 2.328 2.316 3.335 4.711.09.21.175.43.253.653z"/></svg></i><span>Obsidian<b> plugin</b></span></a>
+    <a href="https://github.com/yuanfoudev/xiaozhitiao"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></i><span>GitHub</span></a>
+  </nav>
+  <ul class="fan" id="styles"><li style="--x:-1.16;--r:-11deg;--y:0.15;--z:1"><img src="../assets/en/gradient.webp" width="680" height="907" alt="Card in the gradient style"></li><li style="--x:-0.6;--r:-5.5deg;--y:0.045;--z:2"><img src="../assets/en/notes.webp" width="680" height="907" alt="Card in the notes style"></li><li style="--x:0;--r:0deg;--y:0;--z:3"><img src="../assets/en/paper.webp" width="680" height="907" alt="Card in the paper style" fetchpriority=high></li><li style="--x:0.6;--r:5.5deg;--y:0.045;--z:2"><img src="../assets/en/dark.webp" width="680" height="907" alt="Card in the dark style"></li><li style="--x:1.16;--r:11deg;--y:0.15;--z:1"><img src="../assets/en/onyx.webp" width="680" height="907" alt="Card in the onyx style"></li></ul>
+</header>
+
+<main>
+  <h2 id="features">Any shape you like, in one line</h2>
+  <div class="feats">
+    <section><div class="show pages"><img src="../assets/en/paper.webp" width="680" height="907" alt=""><img src="../assets/en/page2.webp" width="440" height="587" alt=""><img src="../assets/en/page3.webp" width="440" height="587" alt=""></div>
+      <h3>Automatic pages</h3></section>
+    <section><div class="show pdf"><img src="../assets/en/paper.webp" width="680" height="907" alt=""><img src="../assets/en/page2.webp" width="440" height="587" alt=""></div>
+      <h3>One PDF</h3></section>
+    <section><div class="show covers"><img src="../assets/en/c169.webp" width="640" height="360" alt=""><img src="../assets/en/c11.webp" width="440" height="440" alt=""><img src="../assets/en/c34.webp" width="400" height="533" alt=""></div>
+      <h3>Flexible ratios</h3></section>
+    <section><div class="show long"><img src="../assets/en/long.webp" width="520" height="1144" alt=""></div>
+      <h3>Full-length image</h3></section>
+  </div>
+  <ul class="caps">
+    <li><h3>Five styles</h3><p>Paper, notes, dark, gradient and onyx, or your own in Obsidian</p></li>
+    <li><h3>Many cover ratios</h3><p>1:1, 3:4, 4:3, 9:16, 16:9 and 2.35:1</p></li>
+    <li><h3>PDF bookmarks</h3><p>Headings become bookmarks, and contents links stay clickable</p></li>
+    <li><h3>Rich text</h3><p>Images, quotes, lists and code all fit on the page</p></li>
+    <li><h3>Author signature</h3><p>Set your name, subtitle, avatar and closing line</p></li>
+    <li><h3>Offline app</h3><p>Fully offline, so your words stay private</p></li>
+  </ul>
+  <p class="more"><a class="link" href="https://github.com/yuanfoudev/xiaozhitiao/blob/main/README.md#macos">See all options</a></p>
+</main>
+
+<footer id="author">
+  <img class="me" src="../assets/me.webp" width="160" height="160" alt="">
+  <p class="who">Yuanfou</p>
+  <p class="bio">Data product manager and indie developer in Hangzhou</p>
+  <nav aria-label="Author links">
+    <a class="link" href="https://happyfou.com/en/">Blog</a>
+    <a class="link" href="https://happyfou.com/en/posts/xiaohongshu-minitool-from-0-to-1/">Build story</a>
+    <a class="link" href="https://github.com/yuanfoudev">GitHub</a>
+    <a class="link" href="https://x.com/yuanfoudev">X</a>
+    <a class="link" href="https://github.com/yuanfoudev/xiaozhitiao/issues">Feedback</a>
+  </nav>
+  <div class="legal"><span>© 2026 Yuanfou</span><a href="https://github.com/yuanfoudev/xiaozhitiao/blob/main/LICENSE">Released under the MIT License</a></div>
+</footer>
+<script>
+// 复制失败时选中命令，仍可手动复制。
+const copy = document.getElementById('copy'), cmd = document.getElementById('cmd'), label = copy.querySelector('span');
+copy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(cmd.textContent);
+    label.textContent = 'Copied';
+    setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+  } catch { getSelection().selectAllChildren(cmd); }
+});
+</script>
+</body>
+</html>
