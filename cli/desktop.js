@@ -15,7 +15,35 @@
     return img;
   }
 
+  // XZT-CLI-THEME-001 Presets keep their own frame, margins and signature row.
+  // The effective bottom is resolved once, so long images and covers reuse it.
+  function presetPaper(config, info, height) {
+    const source = themes[config.theme];
+    // These presets draw one signature line. A lone subtitle takes its place.
+    if (info.subtitle && info.name) info.bio = info.subtitle;
+    else if (info.subtitle) info.name = info.subtitle;
+    const tail = 1440 - (info.name ? source.bottom : source.unsignedBottom || source.bottom);
+    const paper = { ...source, tail, pageHeight:height, bottom:height-tail, unsignedBottom:height-tail };
+    const styles = paper.styles = { ...source.styles };
+    styles.ol_item = { ...styles.item, indent:0 };
+    styles.subheading = { ...styles.heading, size:styles.body.size, height:styles.body.height };
+    paper.start = () => source.top;
+    paper.footer = function(c, author, lines, index) {
+      // Code, pictures and closing notes carry their own metrics.
+      const last = lines.at(-1);
+      source.footer.call(this,c,author,lines,index,{ [last.kind]:last.style || styles[last.kind] });
+    };
+    // Same short-page rule as the Obsidian plugin, leaving room for the signature.
+    paper.coverMargins = h => {
+      const limit = h < 1080 ? Math.max(h*.18,config.theme==='easy' ? 94 : 88) : Infinity;
+      const signed = { memo:120, easy:172, tempA:200, blacksun:200 }[config.theme];
+      return { top:Math.min(source.top,limit), bottom:Math.min(tail,info.name ? Math.max(limit,signed) : limit) };
+    };
+    return paper;
+  }
+
   function desktopPaper(config, info, height) {
+    if (config.theme !== 'yuanfou' && config.theme !== 'teal') return presetPaper(config,info,height);
     const original = config.density === 'original';
     const paper = { ...base, pageHeight: height, bottom: height - base.top };
     const styles = paper.styles = { ...base.styles };
@@ -249,6 +277,7 @@
     const batch=covers.compose(canvas,parts,{
       width:config.width,selected:config.covers,layout,engine,info,theme,styles,sourceX:paper.x,
       margins(h){
+        if(paper.coverMargins)return paper.coverMargins(h);
         const k=Math.min(1,h/800);
         return {top:top*k+(custom?0:54*(1-k)),bottom:Math.max(custom?28:48,theme.top*k)};
       },
@@ -309,8 +338,9 @@
       return line.y + style.height + (style.pad || 0);
     };
     if (long) {
-      paper.pageHeight = Math.max(600,Math.ceil(lower(pages[0].at(-1))+paper.top));
-      paper.bottom = paper.pageHeight-paper.top;
+      const tail = paper.tail ?? paper.top;
+      paper.pageHeight = Math.max(600,Math.ceil(lower(pages[0].at(-1))+tail));
+      paper.bottom = paper.pageHeight-tail;
     }
     const height = long ? Math.ceil(paper.pageHeight*ratio) : config.height;
     if (Math.max(config.width,height)>32767 || config.width*height>100000000) throw Error('画布尺寸超限，请分段或降低尺寸');
@@ -325,7 +355,7 @@
       if (!page.length || page.some(line=>lower(line)>paper.bottom+.001)) throw Error('版心溢出或空页');
       engine.draw(ctx,index,{ ...model,theme:paper,info });
       if(nav?.credit && index===pages.length-1){
-        window.CardPDF.drawCredit(ctx,nav,'由小纸条排版生成',paper.palette.muted,'system-ui, sans-serif',60);
+        window.CardPDF.drawCredit(ctx,nav,'由小纸条排版生成',paper.palette.muted,'system-ui, sans-serif',paper.tail ? 23 : 60);
       }
       trace.push(page.map(({text,y,kind,first,rule})=>({text,y,kind,first,rule})));
       const last = page.at(-1);

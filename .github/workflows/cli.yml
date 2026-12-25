@@ -1,0 +1,60 @@
+name: CLI on a clean Mac
+
+on:
+  push:
+    branches: ["cli-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [Google Chrome, Microsoft Edge, Brave Browser, Chromium]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      # Only the browser under test stays in /Applications, so detection is tested too.
+      - name: Keep one browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          if [ ! -d "/Applications/$BROWSER.app" ]; then
+            case "$BROWSER" in
+              "Google Chrome") brew install --cask google-chrome ;;
+              "Microsoft Edge") brew install --cask microsoft-edge ;;
+              "Brave Browser") brew install --cask brave-browser ;;
+              Chromium)
+                npx --yes @puppeteer/browsers install chromium@latest --path "$RUNNER_TEMP/browser"
+                app=$(find "$RUNNER_TEMP/browser" -name Chromium.app -maxdepth 5 | head -1)
+                sudo mv "$app" /Applications/ ;;
+            esac
+          fi
+          for name in "Google Chrome" "Microsoft Edge" "Brave Browser" Chromium; do
+            [ "$name" = "$BROWSER" ] || sudo rm -rf "/Applications/$name.app"
+          done
+          found=$(cd cli && python3 -c 'from yuanfou_note.renderer import EGO_LITE_PATH; print(EGO_LITE_PATH)')
+          echo "$found"
+          [ "$found" = "/Applications/$BROWSER.app/Contents/MacOS/$BROWSER" ]
+          "$found" --version
+      - name: Render every style
+        run: |
+          for style in paper notes dark gradient onyx teal; do
+            python3 cli/render.py fixtures/sample_long.md --theme "$style" --out-dir out --prefix "$style" > /dev/null
+          done
+          shasum out/*
+      - name: Tests
+        run: cd cli && python3 -m unittest discover -s tests -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cards-${{ matrix.browser }}
+          path: out/
+          retention-days: 7

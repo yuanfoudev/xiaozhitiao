@@ -20,7 +20,7 @@ Try [A Saturday Walk by the River](fixtures/sample_long.md), the Chinese essay s
 
 ## macOS
 
-The CLI renders the same essay as three cards in the Qingmo style. Click a card to view it at full size.
+The CLI renders the same essay as three cards. Click a card to view it at full size.
 
 <p align="center">
   <a href="docs/walk_01.png"><img width="32%" src="docs/walk_01.png" alt="Bridge and bookshop"></a>
@@ -28,26 +28,27 @@ The CLI renders the same essay as three cards in the Qingmo style. Click a card 
   <a href="docs/walk_03.png"><img width="32%" src="docs/walk_03.png" alt="Last page"></a>
 </p>
 
-Requires macOS, Python 3.10+ and EgoLite. No third-party Python packages are needed.
+Requires macOS and Google Chrome (Edge, Brave, Chromium and EgoLite also work). Install the command, then point it at your own Markdown file.
 
 ```sh
-git clone https://github.com/yuanfoudev/xiaozhitiao.git
-cd xiaozhitiao
-python3 cli/render.py fixtures/sample_long.md --out-dir out --prefix walk
+brew install yuanfoudev/tap/xiaozhitiao
+xiaozhitiao note.md --out-dir out --prefix walk
 ```
+
+Pick a style with `--theme`: `paper`, `notes`, `dark`, `gradient`, `onyx` or `teal`.
 
 Start with `out/walk_01.png`. Cards default to 1080 × 1440 pixels. Line and page breaks use measured text widths. For a single long image, run the following command.
 
 ```sh
-python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --prefix letter
+xiaozhitiao note.md --mode long --out-dir out --prefix letter
 ```
 
 ### Export Markdown as a PDF
 
-To share the same essay as a single file, run this command from the repository root.
+To share the same essay as a single file, run this command.
 
 ```sh
-python3 cli/render.py fixtures/sample_long.md --format pdf --out-dir out --prefix booklet
+xiaozhitiao note.md --format pdf --out-dir out --prefix booklet
 ```
 
 Open `out/booklet.pdf`. Headings (H1–H6) become bookmarks. Standalone links to unique headings in the same document remain clickable. The PDF uses paginated cards as images without a searchable text layer. PNG remains the default. Add `--pdf-credit` to include a project link on the last page.
@@ -76,9 +77,9 @@ Open the [development page](http://127.0.0.1:8000/dev/index.dev.html) in mobile 
 
 ## Development and testing
 
-The mobile tool and CLI share [line wrapping and pagination](src/layout.js), [Canvas measurement and rendering](src/engine.js), [themes](src/themes.js) and [Noto Serif SC fonts](src/assets/fonts/). [Editing, preview and posting](src/app.js) stay on mobile. On macOS, Python reads local files, runs the same engine in EgoLite, validates the PNGs and writes them to disk.
+The mobile tool and CLI share [line wrapping and pagination](src/layout.js), [Canvas measurement and rendering](src/engine.js), [themes](src/themes.js) and [Noto Serif SC fonts](src/assets/fonts/). [Editing, preview and posting](src/app.js) stay on mobile. On macOS, Python reads local files, runs the same engine in Chrome or EgoLite, validates the PNGs and writes them to disk.
 
-For comparisons, match the text, byline, avatar, canvas size and note settings. The public CLI defaults to Qingmo. [Desktop extensions](cli/desktop.js) such as subtitles, signatures, images and rich text affect layout and are excluded from the mobile ZIP.
+For comparisons, match the text, byline, avatar, canvas size and note settings. [Desktop extensions](cli/desktop.js) such as subtitles, signatures, images and rich text affect layout and are excluded from the mobile ZIP.
 
 ```sh
 (cd cli && python3 -m unittest discover -s tests)

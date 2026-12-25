@@ -5,9 +5,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FONT_DIR = ROOT / "src" / "assets" / "fonts"
-PROFILE = ROOT / "cli" / ".private" / "paper.json"
-framed = PROFILE.is_file()
-original = json.loads(PROFILE.read_text(encoding="utf-8"))["density"]["original"] if framed else None
+# A checkout keeps its settings beside the code. Installed copies are replaced on
+# upgrade, so theirs live in the home directory.
+PRIVATE = ROOT / "cli" / ".private"
+if not PRIVATE.is_dir():
+    PRIVATE = Path.home() / ".config" / "xiaozhitiao"
+PROFILE = PRIVATE / "paper.json"
+original = json.loads(PROFILE.read_text(encoding="utf-8"))["density"]["original"] if PROFILE.is_file() else None
+
+# XZT-CLI-THEME-001 Public names map to the keys in src/themes.js. "teal" is the
+# desktop-only palette drawn by cli/desktop.js.
+THEMES = {"paper": "yuanfou", "notes": "memo", "dark": "easy",
+          "gradient": "tempA", "onyx": "blacksun", "teal": "teal"}
+LABELS = {"便签": "paper", "备忘录": "notes", "深色": "dark",
+          "渐变": "gradient", "黑曜": "onyx", "青墨": "teal"}
+DEFAULT_THEME = "paper"
 
 
 def compute_canvas_geometry(out_w: int, out_h: int) -> tuple[int, int, int]:

@@ -113,7 +113,7 @@ https://private.example.org/f
     def test_missing_egolite_writes_nothing(self):
         with tempfile.TemporaryDirectory() as td:
             options = RenderOptions(ego_lite_path=str(Path(td) / "missing"), out_dir=Path(td))
-            with self.assertRaisesRegex(RenderError, "找不到 EgoLite"):
+            with self.assertRaisesRegex(RenderError, "找不到浏览器.*Google Chrome"):
                 render_markdown_text("测试", options)
             self.assertEqual(list(Path(td).iterdir()), [])
 
@@ -161,7 +161,7 @@ https://private.example.org/f
         self.assertIsNone(resolve_avatar_spec("none"))
 
 
-@unittest.skipUnless(os.path.isfile(EGO_LITE_PATH), "未安装本机 EgoLite")
+@unittest.skipUnless(os.path.isfile(EGO_LITE_PATH), "未安装可用的浏览器")
 class TestEgoLiteRenderer(unittest.TestCase):
     def test_trace_and_single_browser_invocation(self):
         with tempfile.TemporaryDirectory() as td:

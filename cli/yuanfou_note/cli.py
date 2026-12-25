@@ -10,6 +10,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from . import __version__, theme
 from .renderer import (
     DEFAULT_OUT_DIR,
     RenderError,
@@ -29,7 +30,11 @@ def build_parser() -> argparse.ArgumentParser:
         prog="xiaozhitiao",
         description="小纸条本地渲染与小红书 3:4 长文智能切片工具",
     )
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     ap.add_argument("input", help="输入 Markdown 文件路径")
+    ap.add_argument("--theme", choices=[*theme.THEMES, *theme.LABELS], default=theme.DEFAULT_THEME,
+                    metavar="样式", help="样式，中英文名都可以："
+                    + "、".join(f"{en}={zh}" for zh, en in theme.LABELS.items()) + "。默认 paper")
     ap.add_argument(
         "--mode",
         choices=["slice", "long", "cover"],
@@ -80,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         format=args.format,
         pdf_credit=args.pdf_credit,
         density=args.density,
+        theme=args.theme,
         size=args.size,
         out_dir=Path(os.path.expanduser(args.out_dir)),
         prefix=prefix,

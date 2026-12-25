@@ -17,9 +17,26 @@ from typing import Any
 from .markdown_parser import Document, blocks_to_payload, parse_markdown
 from . import theme
 
-EGO_LITE_PATH = os.environ.get("EGO_LITE_PATH", "/Applications/ego lite.app/Contents/MacOS/ego lite")
+# XZT-CLI-BROWSER-001 Chromium family only, whatever the default browser is.
+# Safari has no headless command. An explicit path always wins.
+BROWSERS = (
+    "/Applications/ego lite.app/Contents/MacOS/ego lite",
+    *(f"{folder}/{name}.app/Contents/MacOS/{name}"
+      for name in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium")
+      for folder in ("/Applications", os.path.expanduser("~/Applications"))),
+)
+
+
+def find_browser() -> str:
+    explicit = os.environ.get("EGO_LITE_PATH")
+    if explicit:
+        return explicit
+    return next((p for p in BROWSERS if os.access(p, os.X_OK)), BROWSERS[0])
+
+
+EGO_LITE_PATH = find_browser()
 # Optional machine-local overrides. Never ship the personal profile.
-PRIVATE = Path(__file__).resolve().parents[1] / ".private"
+PRIVATE = theme.PRIVATE
 PROFILE = PRIVATE / "config.json"
 SETTINGS = json.loads(PROFILE.read_text(encoding="utf-8")) if PROFILE.is_file() else {}
 DEFAULT_OUT_DIR = os.path.expanduser(SETTINGS.get("out_dir", "out"))
@@ -74,6 +91,19 @@ class RenderOptions:
     covers: str | None = None
     cover_page: int = 1
     cover_style: Path | None = None
+    theme: str = theme.DEFAULT_THEME
+
+
+def _theme_key(opts: RenderOptions) -> str:
+    name = theme.LABELS.get(opts.theme, opts.theme)
+    if name not in theme.THEMES:
+        raise RenderError("没有这个样式，可选：" + "、".join(f"{v}（{k}）" for k, v in theme.LABELS.items()))
+    if name not in ("paper", "teal"):
+        if opts.density == "original":
+            raise RenderError("--density original 仅用于便签和青墨")
+        if opts.cover_style is not None:
+            raise RenderError("--cover-style 仅用于便签和青墨")
+    return theme.THEMES[name]
 
 
 def parse_size(size_str: str) -> tuple[int, int]:
@@ -136,7 +166,8 @@ def _cover_style(path: Path | None) -> dict | None:
 
 def _ensure_ego_lite(ego_lite_path: str) -> None:
     if not os.path.isfile(ego_lite_path) or not os.access(ego_lite_path, os.X_OK):
-        raise RenderError(f"找不到 EgoLite：{ego_lite_path}")
+        raise RenderError(f"找不到浏览器：{ego_lite_path}。请安装 Google Chrome 或 EgoLite，"
+                          "也可以用环境变量 EGO_LITE_PATH 指定 Chromium 浏览器的可执行文件")
 
 
 def _run_ego_lite(
@@ -154,13 +185,17 @@ def _run_ego_lite(
         "--disable-background-networking",
         "--no-first-run",
         "--no-default-browser-check",
+        # XZT-CLI-KEYCHAIN-001 Rendering stores no secrets. Never touch the login keychain.
+        "--use-mock-keychain",
+        # Parallel launches race on Chromium's per-app signature clone and abort.
+        "--disable-features=MacAppCodeSignClone",
         "--dump-dom",
         *extra,
         *args,
     ]
     cp = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     if cp.returncode != 0:
-        raise RenderError(f"EgoLite 执行失败（code={cp.returncode}）：{cp.stderr.strip()[-400:]}")
+        raise RenderError(f"浏览器执行失败（code={cp.returncode}）：{cp.stderr.strip()[-400:]}")
     return cp
 
 
@@ -296,7 +331,7 @@ def _read_result(dom: str) -> dict:
     start = dom.find('<pre id="result">')
     end = dom.find("</pre>", start)
     if start < 0 or end < 0:
-        raise RenderError("EgoLite 未返回图卡")
+        raise RenderError("浏览器未返回图卡")
     result = json.loads(html.unescape(dom[start + len('<pre id="result">'):end]))
     if not isinstance(result, dict):
         raise RenderError("图卡结果格式错误")
@@ -441,6 +476,7 @@ def render_markdown_text(
         raise RenderError("不支持的模式或密度")
     if not opts.prefix or Path(opts.prefix).name != opts.prefix:
         raise RenderError("输出前缀只能是文件名")
+    theme_key = _theme_key(opts)
     width, height = parse_size(opts.size)
     ratios = _cover_ratios(opts)
     doc = parse_markdown(raw_markdown, base_dir=base_dir, pdf=opts.format == "pdf")
@@ -450,7 +486,7 @@ def render_markdown_text(
         config, payload = _prepare_assets_and_blocks(doc, opts, work)
         if ratios:
             config.update(covers=ratios, coverPage=opts.cover_page, coverStyle=style)
-        config.update(width=width, height=height, mode=opts.mode, framed=theme.framed, original=theme.original)
+        config.update(width=width, height=height, mode=opts.mode, theme=theme_key, framed=theme_key != "teal", original=theme.original)
         job = work / "render.html"
         job.write_text(_build_job(config, payload), encoding="utf-8")
         process = _run_ego_lite(opts.ego_lite_path, ["--virtual-time-budget=15000", job.as_uri()],

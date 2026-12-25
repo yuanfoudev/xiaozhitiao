@@ -20,7 +20,7 @@
 
 ## 电脑上做图
 
-同一篇随笔，在 macOS 上用命令行生成三张青墨风格的图卡。点击图片查看原尺寸。
+同一篇随笔，在 macOS 上用命令行生成三张图卡。点击图片查看原尺寸。
 
 <p align="center">
   <a href="docs/walk_01.png"><img width="32%" src="docs/walk_01.png" alt="桥边与旧书店"></a>
@@ -28,18 +28,19 @@
   <a href="docs/walk_03.png"><img width="32%" src="docs/walk_03.png" alt="散步随笔末页"></a>
 </p>
 
-需要 macOS、Python 3.10+ 和 EgoLite。无需安装 Python 第三方包。
+需要 macOS 和 Google Chrome（Edge、Brave、Chromium、EgoLite 也可以）。安装后换成你自己的 Markdown 文件：
 
 ```sh
-git clone https://github.com/yuanfoudev/xiaozhitiao.git
-cd xiaozhitiao
-python3 cli/render.py fixtures/sample_long.md --out-dir out --prefix walk
+brew install yuanfoudev/tap/xiaozhitiao
+xiaozhitiao 文章.md --out-dir out --prefix walk
 ```
+
+加上 `--theme` 可以换样式：便签、备忘录、深色、渐变、黑曜、青墨。例如 `--theme 备忘录`。
 
 从 `out/walk_01.png` 开始查看。默认每张 1080 × 1440，按画布上的实际文字宽度断行、分页。只想导出一张长图，可以这样做。
 
 ```sh
-python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --prefix letter
+xiaozhitiao 文章.md --mode long --out-dir out --prefix letter
 ```
 
 ### 把 Markdown 导出为 PDF
@@ -47,7 +48,7 @@ python3 cli/render.py cli/examples/sample_short.md --mode long --out-dir out --p
 把同一篇文章按阅读顺序合成一份 PDF，直接发给读者。
 
 ```sh
-python3 cli/render.py fixtures/sample_long.md --format pdf --out-dir out --prefix booklet
+xiaozhitiao 文章.md --format pdf --out-dir out --prefix booklet
 ```
 
 打开 `out/booklet.pdf`。一到六级标题会生成书签，独立成行且能唯一定位的文内目录链接可以跳转。PDF 沿用分页版式，正文是图片，没有可搜索的文字层。默认仍然导出 PNG。需要在 PDF 末页注明制作工具时，加上 `--pdf-credit`。
@@ -76,9 +77,9 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## 开发与验证
 
-小红书小工具和桌面命令行共用[断行和分页](src/layout.js)、[Canvas 测量与绘制](src/engine.js)、[模板](src/themes.js)和 [Noto Serif SC 字体](src/assets/fonts/)。手机端的[编辑、预览与发布](src/app.js)留在小工具里。PC 端由 Python 读取文稿和本地素材，通过 EgoLite 调用同一个引擎，最后校验并写出 PNG。
+小红书小工具和桌面命令行共用[断行和分页](src/layout.js)、[Canvas 测量与绘制](src/engine.js)、[模板](src/themes.js)和 [Noto Serif SC 字体](src/assets/fonts/)。手机端的[编辑、预览与发布](src/app.js)留在小工具里。PC 端由 Python 读取文稿和本地素材，通过 Chrome 或 EgoLite 调用同一个引擎，最后校验并写出 PNG。
 
-对比两端时，请使用同一份文字、署名、头像、画布尺寸和便签配置。公开 CLI 默认青墨配色。副标题、落款、插图和富文本等[桌面扩展](cli/desktop.js)会改变可用版面，相关代码不随手机 ZIP 分发。
+对比两端时，请使用同一份文字、署名、头像、画布尺寸和便签配置。副标题、落款、插图和富文本等[桌面扩展](cli/desktop.js)会改变可用版面，相关代码不随手机 ZIP 分发。
 
 ```sh
 (cd cli && python3 -m unittest discover -s tests)
