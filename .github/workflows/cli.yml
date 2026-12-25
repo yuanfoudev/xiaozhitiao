@@ -3,7 +3,7 @@ name: CLI on a clean Mac
 on:
   push:
     branches: ["cli-*"]
-    paths: ["cli/**", "src/**", "fixtures/**"]
+    paths: ["cli/**", "src/**", "fixtures/**", ".github/workflows/cli.yml"]
   workflow_dispatch:
 
 permissions:
@@ -11,12 +11,12 @@ permissions:
 
 jobs:
   render:
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [Google Chrome, Microsoft Edge, Brave Browser, Chromium]
+        browser: [Brave Browser, Google Chrome, Microsoft Edge, Chromium]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

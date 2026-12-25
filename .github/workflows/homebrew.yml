@@ -33,7 +33,6 @@ jobs:
           brew tap-new --no-git yuanfoudev/tap
           formula="$(brew --repository yuanfoudev/tap)/Formula/xiaozhitiao.rb"
           cp packaging/homebrew/xiaozhitiao.rb "$formula"
-          brew style yuanfoudev/tap/xiaozhitiao
           sed -i '' -e "s|^  url .*|  url \"file://$archive\"|" -e "s|^  sha256 .*|  sha256 \"$sum\"|" "$formula"
           brew install yuanfoudev/tap/xiaozhitiao
           brew test yuanfoudev/tap/xiaozhitiao
@@ -69,6 +68,9 @@ jobs:
           if xiaozhitiao fixtures/sample_long.md --prefix none 2> error.txt; then exit 1; fi
           cat error.txt
           grep -q "请安装 Google Chrome" error.txt
+      - name: Formula style
+        if: ${{ !cancelled() }}
+        run: brew style yuanfoudev/tap/xiaozhitiao
       - name: Uninstall leaves no command behind
         run: |
           brew uninstall yuanfoudev/tap/xiaozhitiao

@@ -12,7 +12,7 @@ class Xiaozhitiao < Formula
     libexec.install "cli", "src"
     (bin/"xiaozhitiao").write <<~SH
       #!/bin/bash
-      exec "#{Formula["python@3.13"].opt_bin}/python3.13" "#{libexec}/cli/render.py" "$@"
+      exec "#{formula_opt_bin("python@3.13")}/python3.13" "#{libexec}/cli/render.py" "$@"
     SH
   end
 
