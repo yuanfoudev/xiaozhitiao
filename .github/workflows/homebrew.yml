@@ -11,8 +11,13 @@ permissions:
 
 jobs:
   install:
-    runs-on: macos-latest
-    timeout-minutes: 20
+    # Separate machine pools, so one busy pool does not block the answer.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
