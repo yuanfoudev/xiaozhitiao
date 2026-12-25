@@ -2,7 +2,7 @@
 <h2 align="center">Xiaozhitiao · 小纸条</h2>
 <p align="center">English · <a href="./README.zh-CN.md">简体中文</a></p>
 <p align="center">Fold your words into little notes.</p>
-<p align="center"><a href="#mobile">Xiaohongshu</a> · <a href="#macos">macOS CLI</a> · <a href="#obsidian">Obsidian</a> · <a href="https://happyfou.com/posts/xiaohongshu-minitool-from-0-to-1/">Build story (Chinese)</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://xiaozhitiao.happyfou.com/en/">Website</a> · <a href="#mobile">Xiaohongshu</a> · <a href="#macos">macOS CLI</a> · <a href="#obsidian">Obsidian</a> · <a href="https://happyfou.com/en/posts/xiaohongshu-minitool-from-0-to-1/">Build story</a> · <a href="LICENSE">MIT</a></p>
 
 Turn text into image cards on your phone. On the desktop, use the macOS CLI or the Obsidian plugin to turn a Markdown note into images or a single bookmarked PDF. Everything renders locally.
 
@@ -35,7 +35,7 @@ brew install yuanfoudev/tap/xiaozhitiao
 xiaozhitiao note.md --out-dir out --prefix walk
 ```
 
-Pick a style with `--theme`: `paper`, `notes`, `dark`, `gradient`, `onyx` or `teal`.
+Pick a style with `--theme`: `paper`, `notes`, `dark`, `gradient`, `onyx` or `teal`. Run `xiaozhitiao help` to see every option.
 
 Start with `out/walk_01.png`. Cards default to 1080 × 1440 pixels. Line and page breaks use measured text widths. For a single long image, run the following command.
 

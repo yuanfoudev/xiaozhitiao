@@ -2,7 +2,7 @@
 <h2 align="center">小纸条 · Xiaozhitiao</h2>
 <p align="center"><a href="./README.md">English</a> · 简体中文</p>
 <p align="center">写下的话，折成小纸条。</p>
-<p align="center"><a href="#手机上做图">小红书小工具</a> · <a href="#电脑上做图">macOS 命令行</a> · <a href="#obsidian">Obsidian</a> · <a href="https://happyfou.com/posts/xiaohongshu-minitool-from-0-to-1/">开发手记</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://xiaozhitiao.happyfou.com/">官网</a> · <a href="#手机上做图">小红书小工具</a> · <a href="#电脑上做图">macOS 命令行</a> · <a href="#obsidian">Obsidian</a> · <a href="https://happyfou.com/posts/xiaohongshu-minitool-from-0-to-1/">开发手记</a> · <a href="LICENSE">MIT</a></p>
 
 小纸条把文字排成图卡。手机上粘贴文字即可出图。用 macOS 命令行或 Obsidian 桌面插件，还能把整篇 Markdown 笔记排成一本带书签的 PDF。排版和导出都在本机完成。
 
@@ -35,7 +35,7 @@ brew install yuanfoudev/tap/xiaozhitiao
 xiaozhitiao 文章.md --out-dir out --prefix walk
 ```
 
-加上 `--theme` 可以换样式：便签、备忘录、深色、渐变、黑曜、青墨。例如 `--theme 备忘录`。
+加上 `--theme` 可以换样式：便签、备忘录、深色、渐变、黑曜、青墨。例如 `--theme 备忘录`。输入 `xiaozhitiao help` 查看全部参数（英文）。
 
 从 `out/walk_01.png` 开始查看。默认每张 1080 × 1440，按画布上的实际文字宽度断行、分页。只想导出一张长图，可以这样做。
 
