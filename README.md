@@ -28,7 +28,7 @@ The CLI renders the same essay as three cards. Click a card to view it at full s
   <a href="docs/walk_03.png"><img width="32%" src="docs/walk_03.png" alt="Last page"></a>
 </p>
 
-Requires macOS and Google Chrome (Edge, Chromium and EgoLite also work). Install the command, then point it at your own Markdown file.
+Requires macOS and Google Chrome (Edge, Chromium and EgoLite also work). Tested on Apple silicon. Intel Macs are untested. Install the command, then point it at your own Markdown file.
 
 ```sh
 brew install yuanfoudev/tap/xiaozhitiao

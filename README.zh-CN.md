@@ -28,7 +28,7 @@
   <a href="docs/walk_03.png"><img width="32%" src="docs/walk_03.png" alt="散步随笔末页"></a>
 </p>
 
-需要 macOS 和 Google Chrome（Edge、Chromium、EgoLite 也可以）。安装后换成你自己的 Markdown 文件：
+需要 macOS 和 Google Chrome（Edge、Chromium、EgoLite 也可以）。已在 M 系列芯片的 Mac 上验证，Intel 芯片未验证。安装后换成你自己的 Markdown 文件：
 
 ```sh
 brew install yuanfoudev/tap/xiaozhitiao

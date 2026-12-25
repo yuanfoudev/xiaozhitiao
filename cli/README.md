@@ -4,7 +4,7 @@
 
 ### 安装
 
-需要 macOS，以及 Chrome、Edge、Chromium、EgoLite 中的任意一个浏览器。用 Homebrew 安装：
+需要 macOS，以及 Chrome、Edge、Chromium、EgoLite 中的任意一个浏览器。已在 M 系列芯片的 Mac 上验证，Intel 芯片未验证。用 Homebrew 安装：
 
 ```sh
 brew install yuanfoudev/tap/xiaozhitiao

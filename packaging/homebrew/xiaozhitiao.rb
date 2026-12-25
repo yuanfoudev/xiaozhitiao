@@ -1,3 +1,4 @@
+# Source of the formula in yuanfoudev/homebrew-tap. The checksum is filled in on release.
 class Xiaozhitiao < Formula
   desc "Turn Markdown into image cards, long images, covers and PDF booklets"
   homepage "https://github.com/yuanfoudev/xiaozhitiao"
