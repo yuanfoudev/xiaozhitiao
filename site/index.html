@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>小纸条 - 写下的话，折成小纸条</title>
-<meta name="description" content="把文字排成图卡、长图和 PDF。Mac 上一条命令安装，也有小红书小工具和 Obsidian 插件。免费开源。">
+<title>小纸条｜Markdown 转图片、长图和 PDF，支持小红书图文排版</title>
+<meta name="description" content="粘贴文字或 Markdown，在线排成小红书图卡、长图或带书签的 PDF。免费开源，无需注册。也可使用 Obsidian 插件、小红书小工具和 macOS 命令行。">
 <link rel="canonical" href="https://xiaozhitiao.happyfou.com/">
 <link rel="alternate" hreflang="zh-CN" href="https://xiaozhitiao.happyfou.com/">
 <link rel="alternate" hreflang="en" href="https://xiaozhitiao.happyfou.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://xiaozhitiao.happyfou.com/en/">
 <meta name="theme-color" content="#ede6d8">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:site_name" content="小纸条">
-<meta property="og:title" content="小纸条 - 写下的话，折成小纸条">
-<meta property="og:description" content="把文字排成图卡、长图和 PDF。Mac 上一条命令安装，也有小红书小工具和 Obsidian 插件。免费开源。">
+<meta property="og:title" content="小纸条｜Markdown 转图片、长图和 PDF，支持小红书图文排版">
+<meta property="og:description" content="粘贴文字或 Markdown，在线排成小红书图卡、长图或带书签的 PDF。免费开源，无需注册。也可使用 Obsidian 插件、小红书小工具和 macOS 命令行。">
 <meta property="og:url" content="https://xiaozhitiao.happyfou.com/">
 <meta property="og:image" content="https://xiaozhitiao.happyfou.com/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -147,18 +148,25 @@ footer nav a { padding: 8px 0; }
   .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 52px 32px; margin-top: 40px; }
   .show { height: clamp(270px, 29vw, 350px); }
 }
+.try { display:inline-flex;align-items:center;gap:12px;margin-top:18px;padding:11px 24px;border-radius:24px;background:var(--brick);color:#fffaf3;font-weight:600;text-decoration:none }
+.try:hover { background:#782f20;color:white }
+@media(max-width:940px){.menu{gap:14px}.brand span{display:none}}
+@media(max-width:590px){.menu a:nth-child(n+4){display:none}.menu{gap:10px;font-size:14px}}
+@media(max-width:420px){.menu a:nth-child(3){display:none}}
+@media(max-width:345px){.menu a:first-child{display:none}}
 </style>
 </head>
 <body id="top">
 <nav class="nav" aria-label="导航">
   <a class="brand" href="#top" aria-label="回到顶部"><img src="assets/mark.webp" width="190" height="128" alt=""><span>小纸条</span></a>
-  <div class="menu"><a href="#styles">样式</a><a href="#features">功能</a><a href="https://github.com/yuanfoudev/xiaozhitiao/blob/main/cli/README.md">文档</a><a href="#author">作者</a></div>
+  <div class="menu"><a href="#styles">样式</a><a href="/editor/">体验</a><a href="#features">功能</a><a href="https://github.com/yuanfoudev/xiaozhitiao/blob/main/cli/README.md">文档</a><a href="#author">作者</a></div>
   <div class="lang"><a href="./" lang="zh-CN" hreflang="zh-CN" aria-current="page">中文</a><a href="en/" lang="en" hreflang="en">EN</a></div>
 </nav>
 <header class="hero">
   <img class="logo" src="assets/crane.webp" width="400" height="400" alt="小纸条的标志：一只折纸鹤">
   <h1><span>写下的话</span><span>折成小纸条</span></h1>
-  <p class="sub">支持图卡、长图、封面和 PDF</p>
+  <a class="try" href="/editor/">立即体验 <span aria-hidden="true">→</span></a>
+  <p class="sub">将文字和 Markdown 排成图卡、长图、封面和 PDF</p>
   <div class="install"><code id="cmd">brew install yuanfoudev/tap/xiaozhitiao</code><button type="button" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span aria-live="polite">复制</span></button></div>
   <p class="need">免费开源 · 需 M 系列芯片</p>
   <nav class="places" aria-label="其他使用方式">
@@ -187,7 +195,7 @@ footer nav a { padding: 8px 0; }
     <li><h3>PDF 书签</h3><p>标题自动变成书签，文内目录也能点击跳转</p></li>
     <li><h3>富文本解析</h3><p>插图、引用、列表和代码都能排进图里</p></li>
     <li><h3>作者署名</h3><p>作者名、副标题、头像和末页落款都能自己定</p></li>
-    <li><h3>离线应用</h3><p>完全离线应用，保护隐私</p></li>
+    <li><h3>本地排版</h3><p>正文在本机处理，外链图片从原站加载</p></li>
   </ul>
   <p class="more"><a class="link" href="https://github.com/yuanfoudev/xiaozhitiao/blob/main/cli/README.md">查看全部用法</a></p>
 </main>

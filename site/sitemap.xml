@@ -10,4 +10,14 @@
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://xiaozhitiao.happyfou.com/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://xiaozhitiao.happyfou.com/en/"/>
   </url>
+  <url>
+    <loc>https://xiaozhitiao.happyfou.com/editor/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://xiaozhitiao.happyfou.com/editor/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://xiaozhitiao.happyfou.com/en/editor/"/>
+  </url>
+  <url>
+    <loc>https://xiaozhitiao.happyfou.com/en/editor/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://xiaozhitiao.happyfou.com/editor/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://xiaozhitiao.happyfou.com/en/editor/"/>
+  </url>
 </urlset>

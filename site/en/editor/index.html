@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';connect-src https:;object-src 'none';base-uri 'none';form-action 'none'">
+<title data-zh="在线 Markdown 转图片与 PDF｜小纸条" data-en="Markdown to Image and PDF Converter Online – Xiaozhitiao">Markdown to Image and PDF Converter Online – Xiaozhitiao</title>
+<meta name="description" content="Paste Markdown, preview five styles and export PNG or JPG cards, one long image or a bookmarked PDF. Free to use, no sign-up or installation required." data-zh="粘贴 Markdown，实时预览五种图卡样式。将长文自动分页，下载 PNG、JPG、长图或带书签的 PDF。免费使用，无需安装。" data-en="Paste Markdown, preview five styles and export PNG or JPG cards, one long image or a bookmarked PDF. Free to use, no sign-up or installation required.">
+<link rel="canonical" href="https://xiaozhitiao.happyfou.com/en/editor/">
+<link rel="alternate" hreflang="zh-CN" href="https://xiaozhitiao.happyfou.com/editor/">
+<link rel="alternate" hreflang="en" href="https://xiaozhitiao.happyfou.com/en/editor/">
+<link rel="alternate" hreflang="x-default" href="https://xiaozhitiao.happyfou.com/en/editor/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://xiaozhitiao.happyfou.com/en/editor/">
+<meta property="og:image" content="https://xiaozhitiao.happyfou.com/assets/en/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/editor/shared.css">
+<link rel="stylesheet" href="/editor/editor.css">
+<script defer src="/editor/shared.js"></script>
+<script defer src="/editor/images.js"></script>
+<script defer src="/editor/editor.js"></script>
+</head>
+<body>
+<header>
+<a id="home" href="/en/"><img src="/assets/mark.webp" alt=""><strong data-zh="小纸条" data-en="Xiaozhitiao">Xiaozhitiao</strong></a>
+<div class="xzt-modes" id="lang"><button lang="zh">中文</button><button lang="en">EN</button></div>
+</header>
+<main>
+<div id="tabs" class="xzt-modes"><button data-en="Write" aria-pressed="true">编辑</button><button data-en="Preview" aria-pressed="false">预览</button></div>
+<section class="write">
+<div class="row"><h1><label for="input" data-zh="Markdown 编辑器" data-en="Markdown editor">Markdown editor</label></h1><button id="clear" data-zh="清空" data-en="Clear">Clear</button></div>
+<textarea id="input" spellcheck="false" placeholder="Paste text or Markdown"></textarea>
+<div class="meta"><span>Markdown</span><span id="count"></span></div>
+</section>
+<section class="preview">
+<div id="stage"><div id="paper"></div><p role="status" id="message"></p></div>
+<div id="media" hidden><span id="feedback" role="status"></span><button id="load" hidden></button><button id="replace" hidden data-zh="选本地图片" data-en="Choose image">Choose image</button><input type="file" accept="image/jpeg,image/png,image/webp" hidden id="file"></div>
+<div class="paging"><button id="prev" aria-label="Previous page">‹</button><output id="page"></output><button id="next" aria-label="Next page">›</button></div>
+</section>
+<section class="panel">
+<h2 data-zh="风格" data-en="Style">Style</h2>
+<div class="swatches" id="themes"></div>
+<div class="row"><span data-zh="字号" data-en="Text size">Text size</span><div id="size" class="xzt-modes"></div></div>
+<div class="row"><span data-zh="导出方式" data-en="Export">Export</span><div id="mode" class="xzt-modes"></div></div>
+<div class="row" id="ratioRow"><label for="ratio" data-zh="图片比例" data-en="Ratio">Ratio</label><select id="ratio"><option>3:4</option><option>1:1</option><option>9:16</option><option>4:3</option><option>16:9</option><option>2.35:1</option></select></div>
+<div class="row"><span data-zh="文件格式" data-en="File format">File format</span><div class="xzt-modes" id="format"></div></div>
+<div class="actions"><button id="save" disabled data-zh="下载 PNG" data-en="Download PNG">Download PNG</button><small id="note"></small></div>
+</section>
+</main>
+</body></html>

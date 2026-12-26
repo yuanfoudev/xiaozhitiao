@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xiaozhitiao - Fold your words into little notes</title>
-<meta name="description" content="Turn text into image cards, long images, covers and PDFs. One command to install on your Mac. Also on Xiaohongshu and Obsidian. Free and open source.">
+<title>Xiaozhitiao – Markdown to Image and PDF for Web, Obsidian and Mac</title>
+<meta name="description" content="Turn Markdown into shareable image cards, long screenshots or bookmarked PDFs. Try the free online editor, export from Obsidian or use the macOS CLI.">
 <link rel="canonical" href="https://xiaozhitiao.happyfou.com/en/">
 <link rel="alternate" hreflang="zh-CN" href="https://xiaozhitiao.happyfou.com/">
 <link rel="alternate" hreflang="en" href="https://xiaozhitiao.happyfou.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://xiaozhitiao.happyfou.com/en/">
 <meta name="theme-color" content="#ede6d8">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Xiaozhitiao">
-<meta property="og:title" content="Xiaozhitiao - Fold your words into little notes">
-<meta property="og:description" content="Turn text into image cards, long images, covers and PDFs. One command to install on your Mac. Also on Xiaohongshu and Obsidian. Free and open source.">
+<meta property="og:title" content="Xiaozhitiao – Markdown to Image and PDF for Web, Obsidian and Mac">
+<meta property="og:description" content="Turn Markdown into shareable image cards, long screenshots or bookmarked PDFs. Try the free online editor, export from Obsidian or use the macOS CLI.">
 <meta property="og:url" content="https://xiaozhitiao.happyfou.com/en/">
 <meta property="og:image" content="https://xiaozhitiao.happyfou.com/assets/en/og.png">
 <meta property="og:image:width" content="1200">
@@ -147,18 +148,25 @@ footer nav a { padding: 8px 0; }
   .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 52px 32px; margin-top: 40px; }
   .show { height: clamp(270px, 29vw, 350px); }
 }
+.try { display:inline-flex;align-items:center;gap:12px;margin-top:18px;padding:11px 24px;border-radius:24px;background:var(--brick);color:#fffaf3;font-weight:600;text-decoration:none }
+.try:hover { background:#782f20;color:white }
+@media(max-width:940px){.menu{gap:14px}.brand span{display:none}}
+@media(max-width:590px){.menu a:nth-child(n+4){display:none}.menu{gap:10px;font-size:14px}}
+@media(max-width:420px){.menu a:nth-child(3){display:none}}
+@media(max-width:345px){.menu a:first-child{display:none}}
 </style>
 </head>
 <body id="top">
 <nav class="nav" aria-label="Main">
   <a class="brand" href="#top" aria-label="Back to top"><img src="../assets/mark.webp" width="190" height="128" alt=""><span>Xiaozhitiao</span></a>
-  <div class="menu"><a href="#styles">Styles</a><a href="#features">Features</a><a href="https://github.com/yuanfoudev/xiaozhitiao/blob/main/README.md#macos">Docs</a><a href="#author">Author</a></div>
+  <div class="menu"><a href="#styles">Styles</a><a href="/en/editor/">Try Online</a><a href="#features">Features</a><a href="https://github.com/yuanfoudev/xiaozhitiao/blob/main/README.md#macos">Docs</a><a href="#author">Author</a></div>
   <div class="lang"><a href="../" lang="zh-CN" hreflang="zh-CN">中文</a><a href="./" lang="en" hreflang="en" aria-current="page">EN</a></div>
 </nav>
 <header class="hero">
   <img class="logo" src="../assets/crane.webp" width="400" height="400" alt="Xiaozhitiao logo, an origami crane">
   <h1><span>Fold your words</span><span>into little notes</span></h1>
-  <p class="sub">Cards, long images, covers and PDFs</p>
+  <a class="try" href="/en/editor/">Try Now <span aria-hidden="true">→</span></a>
+  <p class="sub">Turn Markdown into cards, long images, covers and PDFs</p>
   <div class="install"><code id="cmd">brew install yuanfoudev/tap/xiaozhitiao</code><button type="button" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span aria-live="polite">Copy</span></button></div>
   <p class="need">Free and open source · Apple silicon Mac</p>
   <nav class="places" aria-label="Other ways to use it">
@@ -187,7 +195,7 @@ footer nav a { padding: 8px 0; }
     <li><h3>PDF bookmarks</h3><p>Headings become bookmarks, and contents links stay clickable</p></li>
     <li><h3>Rich text</h3><p>Images, quotes, lists and code all fit on the page</p></li>
     <li><h3>Author signature</h3><p>Set your name, subtitle, avatar and closing line</p></li>
-    <li><h3>Offline app</h3><p>Fully offline, so your words stay private</p></li>
+    <li><h3>Local rendering</h3><p>Text stays on your device. Linked images load from their hosts.</p></li>
   </ul>
   <p class="more"><a class="link" href="https://github.com/yuanfoudev/xiaozhitiao/blob/main/README.md#macos">See all options</a></p>
 </main>
